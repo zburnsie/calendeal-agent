@@ -85,3 +85,17 @@ Odd result: Gwen's example search "gift for my brother" ranks "Burrito bowl BOGO
 - Food, car wash and haircut searches returned nothing.
 
 **Reason quality (Qwen):** short and personal after the prompt fix ("Save on pizza nights with roommates.", "Half-price coffee after 2pm."). Occasional typos from the 7B model ("Burrata bowls", "BGO").
+
+### 2026-12-01 (later): DeepSeek `deepseek-flash` (Olivia + Claude)
+
+New: `scripts/live_check.py` (13 PASS/FAIL checks: smoke test, chat with Approve/Reject, rerank reasons) and the **Live LLM check** GitHub workflow, which runs it with the `DEEPSEEK_API` repo secret (Actions → Live LLM check → Run workflow).
+
+| Where | live_check | try_profiles --llm --retriever embed | Local search |
+|---|---|---|---|
+| GitHub Actions ([run 46760466772](https://github.com/zburnsie/calendeal-agent/actions/runs/46760466772)) | 13/13 | all PASS | **0 deals**: DuckDuckGo returns nothing to GitHub's runners |
+| Olivia's Mac | 13/13 in ~20 s | all PASS | 2 deals, both real: Konala BOGO Fridays (link is a TikTok video), Megaplex $5 MegaReelDeals. 5 of 11 searches returned nothing |
+| App, clicked through on the Mac | Approve added Taco Tuesday; No thanks left hot cocoa off; picks all have "why you" lines, no beer | | |
+
+DeepSeek vs local Qwen 7B: chat turns 1–8 s (Qwen 4–25 s), weekly picks ~2 s (Qwen 15–35 s), better replies ("it's Tuesday, not the weekend, but it's a solid BOGO"; "That's 1 of 6 weekly slots"), no empty replies, no false "add failed".
+
+Also fixed: Qwen sometimes returned `{"picks": []}` for the rerank, which silently dropped the "why you" lines. `Picks` now requires at least one pick (0/4 → 4/4 on Qwen).

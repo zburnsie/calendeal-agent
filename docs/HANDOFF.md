@@ -14,6 +14,16 @@ Template:
 
 ---
 
+## 2026-12-01 (later) — Olivia (+ Claude) — branch `olivia/deepseek-live-check`
+
+**Did:** First runs on **DeepSeek**: everything passes (13/13 live checks, all profile checks, Approve/Reject clicked through in the app). Added `scripts/live_check.py` and the **Live LLM check** workflow, so anyone on the team can test the real model from GitHub (Actions → Live LLM check → Run workflow) without having the key. Fixed empty rerank picks on local models. Results: `docs/EVALUATION.md`.
+
+**Left / next:** Local search is the weak spot: DuckDuckGo returns nothing for about half the queries (and for everything from GitHub's servers), and one of the two real deals linked to a TikTok video. Then hosting (Hugging Face Spaces fits the app as built; see `DECISIONS.md` open questions).
+
+**Files touched:** `scripts/live_check.py` (new), `.github/workflows/live-llm-check.yml` (new), `calendeal/matcher.py`, `tests/test_matcher.py`, `docs/EVALUATION.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 — Olivia (+ Claude) — branch `main`
 
 **Did:** First live AI run, on a **local model** (Ollama `qwen2.5:7b`, decision D19) instead of DeepSeek. The chat agent works end to end, including **Approve and Reject** in "Ask me first" mode, in a script (5 runs) and in the app. Profile checks pass with the AI rerank. Local search ran live for the first time (5 deals, 2 real). Fixed 3 bugs the live runs exposed: empty replies from the model, a false "there was an issue adding the deal" after Approve, and "why you" lines cut mid-word. Added a warning when the rerank falls back, and beer/alcohol to the eats_out demo's avoid list. 40 tests. Details: `docs/EVALUATION.md` → 2026-12-01.
