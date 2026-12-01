@@ -145,7 +145,7 @@ def search(
 
 class Pick(BaseModel):
     i: int = Field(description="index of the deal in the candidate list")
-    reason: str = Field(description="under 12 words, specific to this person")
+    reason: str = Field(description="one sentence, under 20 words, specific to this person")
 
 
 class Picks(BaseModel):
@@ -169,8 +169,14 @@ def rerank_prompt(candidates: list[Deal], profile: UserProfile) -> str:
         f"Profile: {json.dumps(about)}\n\n"
         f"Candidate deals:\n{listing}\n\n"
         f"Choose at most {profile.max_deals_per_week} that this person would actually use, best first, "
-        "each with a short reason written to them."
+        "each with a reason written to them: one sentence, under 20 words, about why it fits them."
     )
+
+
+def _short(text: str, limit: int = 140) -> str:
+    """Trim a reason at a word boundary so cards never end mid-word."""
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 def rerank_with_llm(candidates: list[Deal], profile: UserProfile, use_llm: bool = True, model=None) -> list[Deal]:
@@ -185,8 +191,10 @@ def rerank_with_llm(candidates: list[Deal], profile: UserProfile, use_llm: bool 
     for p in result.picks:
         if 0 <= p.i < len(candidates) and p.i not in seen:
             seen.add(p.i)
-            candidates[p.i].reason = p.reason[:120]
+            candidates[p.i].reason = _short(p.reason)
             chosen.append(candidates[p.i])
+    if not chosen:
+        print("[warn] LLM rerank returned no usable picks; using retrieval order without reasons")
     return chosen[: profile.max_deals_per_week] or candidates[: profile.max_deals_per_week]
 
 

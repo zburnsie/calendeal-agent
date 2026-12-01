@@ -9,6 +9,7 @@ pytest>=8.0
 langchain>=1.0
 langgraph>=1.0
 langchain-deepseek>=0.1
+langchain-ollama>=1.0     # local models for development (CALENDEAL_LLM=ollama:qwen2.5:7b)
 
 # web app
 gradio>=5.0

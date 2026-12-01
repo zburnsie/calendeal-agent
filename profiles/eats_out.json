@@ -3,6 +3,7 @@
   "interests": ["cheap eats", "pizza", "burritos", "coffee", "hot drinks", "movie nights"],
   "categories": ["food", "entertainment"],
   "stores": ["Maverik"],
+  "avoid": ["alcohol", "beer"],
   "notes": "I eat out with roommates most nights and love a good BOGO.",
   "location": "Provo, UT",
   "radius_miles": 8,
