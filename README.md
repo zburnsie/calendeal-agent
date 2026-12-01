@@ -62,16 +62,9 @@ python -m calendeal.main match --profile profiles/eats_out.json --snapshot lates
 
 If the sample deals have expired by the time you run this, add `--today 2026-11-22`.
 
-### Optional: write straight to Google Calendar
+### Getting deals onto your calendar
 
-`--gcal` pushes events through the Google Calendar API instead of writing an `.ics` file. Setup:
-
-1. Google Cloud Console → new project → enable **Google Calendar API**.
-2. OAuth consent screen → External → add teammates as **test users**.
-3. Credentials → Create OAuth client ID → **Desktop app** → download as `credentials.json` in the repo root.
-4. The first `--gcal` run opens a browser to sign in and writes `token.json`.
-
-Both files are in `.gitignore`. Never commit them.
+In the web app's **Calendar** tab, tap **Subscribe in Apple Calendar** or **Add to Google Calendar** once. That adds a private CalenDeal calendar feed, and from then on whatever the agent adds or removes shows up by itself (Google can take a few hours to refresh; Apple checks hourly). There's also a one-time `.ics` download. We dropped the old "write straight to Google Calendar" option (decision D20).
 
 ## Working together
 

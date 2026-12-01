@@ -16,7 +16,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 1.5 | **Middleware**: drop expired deals + check every link with **VirusTotal**, run once per snapshot, within free API limits | 🟡 | `calendeal/middleware.py` |
 | 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | ✅ | `calendeal/matcher.py`; embed + LLM rerank pass every `try_profiles` check (12-01) |
 | 1.7 | **RAG chat agent** (single agent) that answers from the deal store and can add to the calendar | ✅ local | `calendeal/agent.py`; works live on local Qwen incl. Approve/Reject (12-01). One DeepSeek run still to do before the demo |
-| 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | ✅ | `ics.py` + per-user `store.py`; download in the app. Hosted subscribe URL = later |
+| 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | ✅ | Private **subscribe link** per user (`calendeal/feed.py`, D20): one tap for Apple or Google, then it updates itself. `.ics` download kept as a fallback. Google can only subscribe once the app is online |
 | 1.9 | **Intake**: category checkboxes + free-text notes → `UserProfile` | ✅ | App "Start" tab |
 | 1.10 | **Web app, mobile-friendly**: intake, deal list, calendar link, chat | ✅ v1 | `app/app.py` (Gradio). Polish welcome |
 | 1.11 | **2–3 demo profiles** that get visibly different results | ✅ | `profiles/` |
@@ -30,7 +30,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 2.1 | **Human-in-the-loop toggle**: auto-add vs. approve-first | ✅ | Picks tab (checkboxes) + chat (`HumanInTheLoopMiddleware`, Approve/Reject buttons) |
 | 2.2 | **Tappable deal cards in chat** to approve/reject | 🟡 | Cards + Approve/Reject shown when the agent pauses; per-card toggles = later |
 | 2.3 | **Promo code + direct link** in each calendar event | ✅ | In event title + notes |
-| 2.4 | Remove a deal from the app → it disappears from the CalenDeal calendar (swipe to dismiss) | 🟡 | "Remove selected" on Calendar tab + chat tool; dismissed deals never return. Swipe gesture = later |
+| 2.4 | Remove a deal from the app → it disappears from the CalenDeal calendar (swipe to dismiss) | 🟡 | Works through the subscribe link (removed deals drop out on the next refresh). Swipe gesture = later |
 | 2.5 | "**Look extra hard for X this week**" → on-demand targeted search | 🟡 | Chat tool `find_local_deals` |
 | 2.6 | **Brand-loyal vs. "any brand"** per product (Tide only vs. any detergent on sale) | ✅ | `brand_loyal` on the profile + intake field |
 | 2.7 | "What we learned about you" editable profile page | ✅ | Top of "This week"; edit on Start |

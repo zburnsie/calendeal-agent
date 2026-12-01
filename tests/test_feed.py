@@ -1,0 +1,63 @@
+from urllib.parse import unquote
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from calendeal import feed, store
+from calendeal.models import UserProfile
+from calendeal.sources import sample
+
+
+@pytest.fixture(autouse=True)
+def tmp_users(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "USERS", tmp_path / "users")
+    monkeypatch.delenv("CALENDEAL_PUBLIC_URL", raising=False)
+
+
+def client():
+    return TestClient(feed.add_routes(FastAPI()))
+
+
+def test_token_is_stable_secret_and_maps_back():
+    t = store.feed_token("Emma")
+    assert t == store.feed_token("Emma") and len(t) >= 20
+    assert store.feed_token("Hank") != t
+    assert store.user_for_token(t) == "emma"
+    assert store.user_for_token("nope") is None and store.user_for_token("") is None
+
+
+def test_feed_serves_the_users_calendar_and_follows_changes():
+    store.save_profile(UserProfile(name="Emma"))
+    d1, d2 = sample.fetch()[:2]
+    store.add("Emma", [d1, d2])
+    url = f"/feed/{store.feed_token('Emma')}.ics"
+    r = client().get(url)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+    assert d1.deal_id in r.text and d2.deal_id in r.text
+    assert "X-WR-CALNAME:CalenDeal · Emma" in r.text and "REFRESH-INTERVAL;VALUE=DURATION:PT1H" in r.text
+    store.remove("Emma", d1.deal_id)  # removing a deal takes it off every subscribed calendar
+    r = client().get(url)
+    assert d1.deal_id not in r.text and d2.deal_id in r.text
+
+
+def test_unknown_token_is_404():
+    store.feed_token("Emma")
+    assert client().get("/feed/not-a-real-token.ics").status_code == 404
+
+
+def test_links_for_apple_google_and_public_flag(monkeypatch):
+    lk = feed.links("Emma", "https://calendeal.hf.space")
+    tok = store.feed_token("Emma")
+    assert lk["url"] == f"https://calendeal.hf.space/feed/{tok}.ics"
+    assert lk["apple"] == f"webcal://calendeal.hf.space/feed/{tok}.ics"
+    assert lk["google"].startswith("https://calendar.google.com/calendar/r?cid=")
+    assert unquote(lk["google"].split("cid=", 1)[1]) == lk["apple"]
+    assert lk["public"] and not feed.links("Emma", "http://127.0.0.1:7860")["public"]
+
+
+def test_public_base_prefers_env_then_proxy_headers(monkeypatch):
+    assert feed.public_base({"Host": "x.hf.space", "X-Forwarded-Proto": "https"}) == "https://x.hf.space"
+    assert feed.public_base(None).startswith("http://127.0.0.1")
+    monkeypatch.setenv("CALENDEAL_PUBLIC_URL", "https://calendeal.example/")
+    assert feed.public_base({"Host": "x.hf.space"}) == "https://calendeal.example"

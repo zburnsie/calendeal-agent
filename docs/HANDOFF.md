@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/calendar-subscribe`
+
+**Did:** Phase 2 delivery: each user now gets a **private calendar subscribe link** (Calendar tab → "Subscribe in Apple Calendar" / "Add to Google Calendar"). Subscribe once; after that whatever the user or the agent adds or removes shows up on its own. The `.ics` download is still there as a fallback. **Removed** the Google Calendar API option (`gcal.py`, `--gcal`, Google libraries) (D20). The app now runs as one server for the app and the feeds (`python -m app.app` still works). 45 tests.
+
+**Left / next:** Try subscribing on a real phone once the app is hosted (Google can't reach localhost; Apple Calendar on the same Mac can subscribe to the local link). When hosting, check the links show the public URL; if not, set `CALENDEAL_PUBLIC_URL`.
+
+**Broken or unsure:** Not yet tested in a real calendar app (only that the feed serves a valid calendar with the right events and the buttons point at the right links). Hosted disks on free tiers may reset, which would reset users' calendars and links.
+
+**Files touched:** `calendeal/feed.py` (new), `calendeal/store.py`, `calendeal/ics.py`, `app/app.py`, `calendeal/main.py`, `calendeal/gcal.py` (deleted), `requirements.txt`, `tests/test_feed.py` (new), `tests/test_calendar.py`, `README.md`, `.env.example`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (later) — Olivia (+ Claude) — branch `olivia/deepseek-live-check`
 
 **Did:** First runs on **DeepSeek**: everything passes (13/13 live checks, all profile checks, Approve/Reject clicked through in the app). Added `scripts/live_check.py` and the **Live LLM check** workflow, so anyone on the team can test the real model from GitHub (Actions → Live LLM check → Run workflow) without having the key. Fixed empty rerank picks on local models. Results: `docs/EVALUATION.md`.
