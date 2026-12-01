@@ -61,7 +61,9 @@ jobs:
         continue-on-error: true
         env:
           MALLOC_ARENA_MAX: "2"   # fewer glibc memory pools: less memory on small Linux servers
-        run: python scripts/memory_check.py --limit 512
+        run: |
+          python -m calendeal.vectorstore build   # same as Render's build step
+          python scripts/memory_check.py --limit 512
 
       - name: Live local deal search
         if: always() && (github.event_name == 'push' || inputs.local_search)

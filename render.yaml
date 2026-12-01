@@ -1,0 +1,34 @@
+# Render Blueprint: the CalenDeal web app (free plan, 512 MB) + a free Postgres for user data.
+# Setup steps and caveats: docs/DEPLOY.md
+services:
+  - type: web
+    name: calendeal
+    runtime: python
+    plan: free
+    # Install, then embed the deal snapshot ahead of time so the running app only embeds questions.
+    buildCommand: pip install -r requirements.txt && python -m calendeal.vectorstore build
+    startCommand: python -m app.app
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"          # what we test on (Render's default is newer)
+      - key: HOST
+        value: 0.0.0.0            # Render needs the app on 0.0.0.0; PORT is set by Render
+      - key: MALLOC_ARENA_MAX
+        value: "2"                # less memory on a small Linux server
+      - key: CALENDEAL_MODEL_DIR
+        value: data/models        # keep the embedding model inside the project
+      - key: CALENDEAL_LLM
+        value: deepseek:deepseek-flash
+      - key: DEEPSEEK_API_KEY
+        sync: false               # Render asks for it when you create the Blueprint
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: DATABASE_URL         # profiles, calendars, subscribe links (survive restarts)
+        fromDatabase:
+          name: calendeal-db
+          property: connectionString
+
+databases:
+  - name: calendeal-db
+    plan: free                    # 1 GB; expires 30 days after creation (see docs/DEPLOY.md)

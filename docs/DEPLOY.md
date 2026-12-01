@@ -1,0 +1,37 @@
+# Deploying CalenDeal on Render (free)
+
+Why Render: free, runs our Python app as is, gives it a public `https://` address (needed for the
+calendar subscribe links: Google and phones fetch the calendar from the internet, not from a laptop).
+Decision D22 in `DECISIONS.md`.
+
+## What's in the repo for this
+
+| File | What it does |
+|---|---|
+| `render.yaml` | Render "Blueprint": one free web service + one free Postgres database |
+| `calendeal/vectorstore.py` | Chroma deal index on the built-in all-MiniLM-L6-v2 (no PyTorch). The build step embeds the snapshot ahead of time |
+| `calendeal/store.py` | Saves users in Postgres when `DATABASE_URL` is set (Render's free disk is wiped on restart) |
+| `data/snapshots/2026-12-01.json` | The deals the server starts with (real only: 25 Slickdeals + 20 local via Tavily) |
+| `scripts/memory_check.py` | Checks the app fits in the free plan's 512 MB (also runs in the Live LLM check workflow) |
+
+## One-time setup (one person, about 10 minutes)
+
+1. Sign up at [render.com](https://render.com) with GitHub.
+2. Give Render access to `zburnsie/calendeal-agent`. If you're not the repo owner, the owner may need to approve Render's GitHub app for this repo.
+3. In Render: **New → Blueprint**, pick the repo and the `main` branch. Render reads `render.yaml` and shows a web service `calendeal` and a database `calendeal-db`.
+4. It asks for the two secrets. Paste the same values as in your `.env` (they're also GitHub secrets, but Render can't read GitHub secrets):
+   - `DEEPSEEK_API_KEY`
+   - `TAVILY_API_KEY`
+5. **Apply.** The first build takes a few minutes (installs packages, downloads the ~80 MB embedding model, embeds the snapshot).
+6. Open the URL Render gives you (`https://calendeal-….onrender.com`). Pick a demo profile, then **Calendar → Add to Google Calendar**. Google should now be able to fetch it.
+
+If Render refuses `plan: free` for the database in the Blueprint: create a free Postgres by hand (**New → Postgres → Free**), copy its **Internal Database URL**, and set it as `DATABASE_URL` on the web service.
+
+## Things to know
+
+- **It sleeps.** After 15 minutes with no visitors the app spins down; the next visit takes about a minute. Open it a couple of minutes before a demo. A calendar refresh from Google also wakes it (Google may retry later if it's slow).
+- **The free database expires 30 days after it's created**, then is deleted after a 14-day grace period, with no backups. Fine for the class; note the date. After that, users and subscribe links are gone.
+- **Memory:** the free plan has 512 MB. We measured ~460–495 MB peak with one user (search + one chat turn). If it crashes with "out of memory" under load, the cheapest fix is a paid instance.
+- **Refreshing deals:** the server uses the newest file in `data/snapshots/`. To refresh: run `CALENDEAL_LOCAL_SEARCH=1 python -m calendeal.main snapshot --sources slickdeals local_search` locally, commit the new snapshot, merge to `main`. Render redeploys on its own. Deals expire about a week after the snapshot, so do this weekly.
+- **Where the app thinks it lives:** the subscribe links use Render's public URL automatically. If they show the wrong address, set `CALENDEAL_PUBLIC_URL` on the service.
+- **Never commit keys.** They live in `.env` locally, GitHub secrets for the workflow, and Render's environment for the server.

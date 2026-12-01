@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-01 (late night) — Olivia (+ Claude) — branch `olivia/render-chroma`
+
+**Did:** Ready to deploy on **Render's free plan** (D22): `render.yaml` + step-by-step `docs/DEPLOY.md`. To fit Render's 512 MB: the semantic search now uses a **persistent Chroma deal index** (`calendeal/vectorstore.py`) on Chroma's built-in all-MiniLM-L6-v2 (ONNX, **no PyTorch**; identical scores), embedding a few deals at a time, built during Render's build step. Peak memory went from ~677–826 MB to ~460 MB (Mac) / ~495 MB (Linux, before the build-step change). User data (profiles, calendars, subscribe links) goes to **Postgres** when `DATABASE_URL` is set, because Render's free disk is wiped on restart; tested against a real local Postgres (restart + dropped connection). Committed a real-deals-only snapshot (45: 25 Slickdeals + 20 local via Tavily). Confirmed both GitHub secrets work in the Live LLM check (DeepSeek 13/13, Tavily 12 searches → 14 local deals). 65 tests.
+
+**Left / next (needs a person):** Create the Render account and Blueprint (`docs/DEPLOY.md`, ~10 min), paste the DeepSeek and Tavily keys into Render, then test **Add to Google Calendar** on the live URL. Refresh the snapshot weekly (deals expire ~a week out).
+
+**Broken or unsure:** Not deployed yet, so not tested on Render itself: whether files from the build step survive into the running app (if not, the app embeds the snapshot on first use: slower and a higher memory peak once), and whether the Blueprint accepts `plan: free` for the database (fallback in DEPLOY.md). Memory headroom is small (512 MB plan). The free database expires 30 days after creation.
+
+**Files touched:** `calendeal/vectorstore.py` (new), `calendeal/store.py`, `calendeal/matcher.py`, `calendeal/feed.py`, `render.yaml` (new), `docs/DEPLOY.md` (new), `scripts/memory_check.py` (new), `tests/test_vectorstore.py` (new), `tests/test_store_db.py` (new), `tests/test_feed.py`, `requirements.txt`, `.env.example`, `.gitignore`, `.github/workflows/live-llm-check.yml`, `data/snapshots/2026-12-01.json`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/LAB_PATTERNS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/calendar-subscribe`
 
 **Did:** Phase 2 delivery: each user now gets a **private calendar subscribe link** (Calendar tab → "Subscribe in Apple Calendar" / "Add to Google Calendar"). Subscribe once; after that whatever the user or the agent adds or removes shows up on its own. The `.ics` download is still there as a fallback. **Removed** the Google Calendar API option (`gcal.py`, `--gcal`, Google libraries) (D20). The app now runs as one server for the app and the feeds (`python -m app.app` still works). 45 tests.

@@ -35,9 +35,10 @@ flowchart LR
 | `calendeal/sources/` | One module per source; each exposes `fetch() -> list[Deal]` | sample ✅, slickdeals 🟡, local_search ✅ |
 | `calendeal/snapshot.py` | Runs all sources once, saves a dated JSON snapshot, and loads it back | ✅ |
 | `calendeal/middleware.py` | Expiry filter + VirusTotal URL check with a cache and 4-per-minute throttle | ✅ (needs `VIRUSTOTAL_API_KEY`) |
+| `calendeal/vectorstore.py` | Persistent Chroma deal index (all-MiniLM-L6-v2 via ONNX); `python -m calendeal.vectorstore build` embeds a snapshot ahead of time | ✅ |
 | `calendeal/matcher.py` | Hard filters → semantic retrieval (Chroma if installed, else TF-IDF) → optional LLM rerank; `search()` for the chat agent | ✅ |
 | `calendeal/llm.py` | One place to get the chat model (`init_chat_model`), DeepSeek by default; `structured()` = Pydantic + bounded retry | ✅ |
-| `calendeal/store.py` | Per-user profile, calendar, dismissed deals; rebuilds the `.ics` on every change | ✅ |
+| `calendeal/store.py` | Per-user profile, calendar, dismissed deals, subscribe token: files locally, Postgres when `DATABASE_URL` is set (Render) | ✅ |
 | `calendeal/ics.py` | Builds a `.ics` calendar from picked deals (works with Apple, Google, Outlook) | ✅ |
 | `calendeal/main.py` | CLI: `snapshot`, `match`, `--ics` | ✅ |
 | `calendeal/agent.py` | RAG chat agent (LangChain `create_agent` + tools + `HumanInTheLoopMiddleware`) | ✅ v1 |

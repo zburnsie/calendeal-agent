@@ -66,6 +66,10 @@ If the sample deals have expired by the time you run this, add `--today 2026-11-
 
 In the web app's **Calendar** tab, tap **Subscribe in Apple Calendar** or **Add to Google Calendar** once. That adds a private CalenDeal calendar feed, and from then on whatever the agent adds or removes shows up by itself (Google can take a few hours to refresh; Apple checks hourly). There's also a one-time `.ics` download. We dropped the old "write straight to Google Calendar" option (decision D20).
 
+## Deploying
+
+The app runs on Render's free plan: see [`docs/DEPLOY.md`](docs/DEPLOY.md) (one person sets it up once, about 10 minutes).
+
 ## Working together
 
 Short version of [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md): claim the task in the group chat, branch, run `pytest`, add a `docs/HANDOFF.md` entry, push, open a PR, and tell the chat.

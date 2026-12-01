@@ -8,8 +8,14 @@
   A search only embeds the question (or the profile) and asks Chroma for the nearest deals among the
   ones the caller passes in (already filtered by category, avoid list, expiry, ...).
 - Stored on disk at CALENDEAL_CHROMA_DIR (default data/chroma, git-ignored) so restarts don't
-  re-embed. Set CALENDEAL_CHROMA_DIR= (empty) to keep it in memory, e.g. on a server whose disk
-  doesn't survive restarts anyway.
+  re-embed. Set CALENDEAL_CHROMA_DIR= (empty) to keep it in memory.
+- CALENDEAL_MODEL_DIR (optional) keeps the downloaded model inside the project instead of ~/.cache,
+  so a server's build step can download it once.
+
+Build the index ahead of time (Render's build step does this, so the running app only embeds questions):
+
+    python -m calendeal.vectorstore build            # the latest snapshot
+    python -m calendeal.vectorstore build 2026-12-01
 """
 from __future__ import annotations
 
@@ -37,6 +43,10 @@ def _default_embedding_function():
     from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
 
     class LeanMiniLM(ONNXMiniLM_L6_V2):
+        model_dir = os.getenv("CALENDEAL_MODEL_DIR", "").strip()
+        if model_dir:
+            DOWNLOAD_PATH = (Path(model_dir) if Path(model_dir).is_absolute() else ROOT / model_dir) / "all-MiniLM-L6-v2"
+
         @cached_property
         def model(self):
             import os as _os
@@ -112,3 +122,26 @@ def scores(deals: list[Deal], query: str) -> list[float]:
     res = collection().query(query_texts=[query], ids=ids, n_results=len(ids), include=["distances"])
     sim = {i: 1.0 - dist for i, dist in zip(res["ids"][0], res["distances"][0])}
     return [round(sim.get(d.deal_id, 0.0), 6) for d in deals]
+
+
+def build(snapshot_name: str = "latest") -> int:
+    """Embed every deal in a snapshot into the index ahead of time. Returns how many were embedded."""
+    from calendeal import snapshot
+
+    try:
+        deals = snapshot.load(snapshot_name)
+    except SystemExit as e:  # no snapshot yet: nothing to build, the app will fetch live sources
+        print(f"[vectorstore] {e}")
+        return 0
+    n = sync(deals)
+    print(f"[vectorstore] {len(deals)} deals in snapshot '{snapshot_name}', {n} newly embedded")
+    return n
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) >= 2 and sys.argv[1] == "build":
+        build(sys.argv[2] if len(sys.argv) > 2 else "latest")
+    else:
+        print(__doc__)

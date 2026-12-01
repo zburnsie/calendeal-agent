@@ -3,6 +3,7 @@ scikit-learn>=1.5
 pydantic>=2.7
 requests>=2.32
 python-dotenv>=1.0
+psycopg[binary]>=3.1   # user data in Postgres when DATABASE_URL is set (Render)
 pytest>=8.0
 
 # agent + LLM (Lab patterns: init_chat_model, create_agent, HumanInTheLoopMiddleware)
