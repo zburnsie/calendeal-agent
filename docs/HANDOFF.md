@@ -14,18 +14,6 @@ Template:
 
 ---
 
-## 2026-12-01 — Tessa (+ Claude) — branch `tessa/opportunities-matrix`
-
-**Did:** Scored 5 more ideas in `Agentic_Opportunities_Matrix_v2.xlsx` (rows 20–24: travel plan-B finder, finding and remembering deals, reminders to see friends, overall travel planner, matching people to hobbies). Fixed the Score column (M20–M37): the weights are now locked to row 18 (`$B$18` etc.). Before, each row pointed at a different, wrong row. Set up a Python 3.12 venv with `uv venv --python 3.12` (the Mac only had 3.14); `pytest` passes.
-
-**Left / next:** No code changes. Tessa hasn't picked a Tier item yet.
-
-**Broken or unsure:** Nothing.
-
-**Files touched:** `Agentic_Opportunities_Matrix_v2.xlsx`, `docs/HANDOFF.md`.
-
----
-
 ## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/calendar-subscribe`
 
 **Did:** Phase 2 delivery: each user now gets a **private calendar subscribe link** (Calendar tab → "Subscribe in Apple Calendar" / "Add to Google Calendar"). Subscribe once; after that whatever the user or the agent adds or removes shows up on its own. The `.ics` download is still there as a fallback. **Removed** the Google Calendar API option (`gcal.py`, `--gcal`, Google libraries) (D20). The app now runs as one server for the app and the feeds (`python -m app.app` still works). 45 tests.
