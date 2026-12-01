@@ -17,10 +17,9 @@ gradio>=5.0
 # local deal search (free web search, no key)
 ddgs>=9.0
 
-# semantic search (Lab 1 stack). First run downloads the all-MiniLM-L6-v2 model.
-# Without these installed, the matcher falls back to TF-IDF automatically.
-chromadb>=0.5
-sentence-transformers>=3.0
+# semantic search (Lab 1 stack): Chroma + its built-in all-MiniLM-L6-v2 (ONNX Runtime, no PyTorch).
+# First use downloads the model (~80 MB). Without chromadb, the matcher falls back to TF-IDF.
+chromadb>=1.0
 
 
 # optional: only if a source really has to scrape HTML

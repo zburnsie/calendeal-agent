@@ -2,9 +2,9 @@
 
   1. Hard filters: middleware (expired / invalid / flagged links), intake categories, avoid list, brand loyalty.
   2. Retrieve: semantic search of the profile against the deals.
-       "embed": sentence-transformers all-MiniLM-L6-v2 + Chroma (same as Lab 1)
+       "embed": Chroma + all-MiniLM-L6-v2 (Lab 1), a persistent deal index: calendeal/vectorstore.py
        "tfidf": TF-IDF cosine similarity (no downloads; used by tests and as the fallback)
-       "auto":  embed if chromadb + sentence-transformers are installed, else tfidf
+       "auto":  embed if chromadb is installed, else tfidf
   3. Boosts: favorite stores, preferred channel, loyal brand.
   4. Rerank: if an LLM key is set (DeepSeek by default, see llm.py), the model picks the final set
      and writes a "why you" line. Structured output via Pydantic, with a bounded retry.
@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import json
-import os
 from datetime import date
 
 from pydantic import BaseModel, Field
@@ -20,9 +19,6 @@ from pydantic import BaseModel, Field
 from calendeal import llm
 from calendeal.middleware import clean
 from calendeal.models import Deal, UserProfile
-
-EMBED_MODEL = os.getenv("CALENDEAL_EMBED_MODEL", "all-MiniLM-L6-v2")
-
 
 # ---------- 1. hard filters ----------
 
@@ -52,31 +48,14 @@ def _tfidf_scores(deals: list[Deal], query: str) -> list[float]:
 
 
 def _embed_scores(deals: list[Deal], query: str) -> list[float]:
-    import chromadb
-    from chromadb.config import Settings
-    from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction
+    from calendeal import vectorstore
 
-    client = chromadb.EphemeralClient(settings=Settings(anonymized_telemetry=False))
-    try:
-        client.delete_collection("deals")
-    except Exception:
-        pass
-    col = client.create_collection(
-        "deals",
-        embedding_function=SentenceTransformerEmbeddingFunction(model_name=EMBED_MODEL),
-        metadata={"hnsw:space": "cosine"},
-    )
-    ids = [f"{i}" for i in range(len(deals))]
-    col.add(ids=ids, documents=[d.text() for d in deals])
-    res = col.query(query_texts=[query], n_results=len(deals))
-    sim = {i: 1.0 - dist for i, dist in zip(res["ids"][0], res["distances"][0])}
-    return [sim.get(i, 0.0) for i in ids]
+    return vectorstore.scores(deals, query)
 
 
 def _embed_available() -> bool:
     try:
         import chromadb  # noqa: F401
-        import sentence_transformers  # noqa: F401
         return True
     except ImportError:
         return False
