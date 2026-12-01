@@ -19,6 +19,7 @@ import os
 import re
 import time
 from datetime import date, timedelta
+from email.utils import parsedate_to_datetime
 
 from pydantic import BaseModel, Field
 
@@ -42,6 +43,8 @@ QUERIES = {
 }
 SEARCH_TRIES = 3  # ddgs is free but flaky: the same query often fails once and works on a retry
 TAVILY_URL = "https://api.tavily.com/search"  # docs: docs.tavily.com/documentation/api-reference/endpoint/search
+MAX_POST_AGE_DAYS = 120  # drop results posted longer ago than this (old Instagram/Facebook posts, old articles)
+MAX_PER_CATEGORY = 5     # keep one category (e.g. car: lots of oil-change coupons) from crowding out the rest
 
 # A real deal names an offer. Store home pages and location pages don't (seen in the 12-01 run).
 OFFER_RE = re.compile(
@@ -53,6 +56,22 @@ OFFER_RE = re.compile(
 
 def names_an_offer(text: str) -> bool:
     return bool(OFFER_RE.search(text or ""))
+
+
+AMOUNT_RE = re.compile(r"\$\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?%")
+
+
+def amounts(text: str) -> set[str]:
+    """Prices and percentages in text, normalized: '$15.00' -> '$15', '50 %' -> '50%'."""
+    out = set()
+    for dollars, pct in AMOUNT_RE.findall(text or ""):
+        num = dollars or pct
+        num = num.rstrip("0").rstrip(".") if "." in num else num
+        out.add(f"${num}" if dollars else f"{num}%")
+    return out
+
+
+UNKNOWN_STORES = {"", "unknown", "n/a", "na", "none", "various", "local business", "multiple"}
 
 
 class FoundDeal(BaseModel):
@@ -82,13 +101,14 @@ def tavily_search(query: str, max_results: int = RESULTS_PER_QUERY) -> list[dict
         TAVILY_URL,
         headers={"Authorization": f"Bearer {os.environ['TAVILY_API_KEY'].strip()}"},
         json={"query": query, "max_results": max_results, "search_depth": "basic", "topic": "general",
-              "country": "united states", "include_answer": False},
+              "country": "united states", "include_answer": False, "include_published_date": True},
         timeout=20,
     )
     if r.status_code != 200:
         raise RuntimeError(f"Tavily search failed (HTTP {r.status_code})")  # never include the key
     return [
-        {"title": x.get("title", ""), "url": x.get("url", ""), "snippet": x.get("content", "")}
+        {"title": x.get("title", ""), "url": x.get("url", ""), "snippet": x.get("content", ""),
+         "published": x.get("published_date") or ""}
         for x in r.json().get("results", [])
     ]
 
@@ -126,18 +146,45 @@ def _parse_date(s: str | None, fallback: date) -> date:
         return fallback
 
 
+def _published(r: dict) -> date | None:
+    """When a search result was posted, if the search API knows (Tavily does; free search doesn't)."""
+    raw = (r.get("published") or "").strip()
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw[:10])
+    except ValueError:
+        try:
+            return parsedate_to_datetime(raw).date()
+        except (TypeError, ValueError, IndexError):
+            return None
+
+
+def too_old(r: dict, today: date) -> bool:
+    posted = _published(r)
+    return posted is not None and (today - posted).days > MAX_POST_AGE_DAYS
+
+
 def extract(results: list[dict], category: str, location: str, today: date, model=None) -> list[Deal]:
-    """Turn search snippets into Deals with the LLM. Drops anything whose URL wasn't in the results."""
+    """Turn search snippets into Deals with the LLM. Drops old posts and anything whose URL wasn't in the results."""
+    results = [r for r in results if not too_old(r, today)]
     if not results:
         return []
-    listing = "\n".join(f"- {r['title']} | {r['url']} | {r['snippet']}" for r in results)
+    listing = "\n".join(
+        f"- {r['title']} | {r['url']} | " + (f"posted {_published(r)} | " if _published(r) else "") + r["snippet"]
+        for r in results
+    )
     prompt = (
         f"Today is {today:%A %B %d, %Y}. These are web search results for {category} deals near {location}.\n"
         "List only real, specific deals at a named local business (a price, % off, BOGO, free item, "
         "or code). Skip listicles, news, coupon-aggregator homepages, and anything expired or not near "
         f"{location}. Skip a store's home page or location page unless the result itself states a "
-        "specific offer; put that offer in the description. Copy the url exactly from the result it came from. "
-        "Return an empty list if nothing qualifies.\n\n"
+        "specific offer; put that offer in the description.\n"
+        "Not deals: regular prices or price lists, memberships or subscriptions at their normal price, and "
+        "sign-up perks like birthday rewards. Skip grand-opening or limited-time promotions unless the result "
+        "shows they are happening now. When a result shows when it was posted, skip offers from posts more than "
+        "a couple of months old unless the result says the offer is ongoing (like 'every Tuesday').\n"
+        "Copy the url exactly from the result it came from. Return an empty list if nothing qualifies.\n\n"
         f"Results:\n{listing}"
     )
     found = llm.structured(FoundDeals, prompt, model=model)
@@ -153,6 +200,11 @@ def extract(results: list[dict], category: str, location: str, today: date, mode
         snippet = next((f"{r['title']} {r['snippet']}" for r in results if r["url"] == f.url), "")
         if not names_an_offer(f"{f.title} {f.description} {snippet}"):
             continue  # guard: a store page with no stated offer isn't a deal
+        store_name = re.sub(r"\(.*?\)", "", f.store).strip().lower()
+        if store_name in UNKNOWN_STORES or store_name == location.split(",")[0].strip().lower():
+            continue  # guard: we have to be able to tell the user where the deal is ("Provo" isn't a store)
+        if not amounts(f.title) <= amounts(snippet):
+            continue  # guard: every price/percent in the title must appear in the result it cites
         start = _parse_date(f.start, today)
         end = max(_parse_date(f.end, week_end), start)
         deals.append(Deal(
@@ -194,7 +246,34 @@ def search(
             print(f"[warn] search failed for '{q}': {e}")
             continue
         deals.extend(extract(results, cat if cat in CATEGORIES else "shopping", location, today, model))
-    return deals
+    return cap_per_category(dedupe(deals))
+
+
+def _offer_key(d: Deal) -> tuple:
+    """Same store + same numbers in the title = same deal (e.g. two pages for Jiffy Lube's $15 off)."""
+    store_key = " ".join(re.sub(r"\(.*?\)", "", d.store.lower()).replace("'", "").split()[:2])
+    nums = tuple(sorted(set(re.findall(r"\d+(?:\.\d+)?", d.title))))
+    return store_key, nums or re.sub(r"[^a-z0-9]+", " ", d.title.lower()).strip()
+
+
+def dedupe(deals: list[Deal]) -> list[Deal]:
+    seen, out = set(), []
+    for d in deals:
+        key = _offer_key(d)
+        if key not in seen:
+            seen.add(key)
+            out.append(d)
+    return out
+
+
+def cap_per_category(deals: list[Deal], cap: int = MAX_PER_CATEGORY) -> list[Deal]:
+    counts: dict[str, int] = {}
+    out = []
+    for d in deals:
+        counts[d.category] = counts.get(d.category, 0) + 1
+        if counts[d.category] <= cap:
+            out.append(d)
+    return out
 
 
 def fetch() -> list[Deal]:

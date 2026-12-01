@@ -121,3 +121,22 @@ Megaplex $5 MegaReelDeals · Paul Mitchell School Provo Wednesday discount day �
 - **Google Custom Search API**: closed to new customers. Not an option.
 - **Kroger Developer API** (Smith's is a Kroger store): could give real grocery sale prices for a Provo store. Docs page didn't load for us; still to check.
 - More Slickdeals feeds (Popular, Freebies): one line in `FEEDS`, but same robots.txt question as the main feed, still open with the professor.
+
+### 2026-12-01 (night): Tavily search (Olivia's key) + tightening
+
+Same 12 searches, DeepSeek extraction:
+
+| Search | Local deals | Food | Notes |
+|---|---|---|---|
+| Free search (`ddgs`) | 5 | 0 | ~half the searches fail |
+| Tavily, first run | 24 | 6 | ~5–8 weren't good: a 2018 Instagram post, a 2021 article, regular prices, a membership price, a birthday perk, a duplicate |
+| Tavily, tightened | **16** | 4 | Brick Oven 15% off for BYU/UVU students, Sweet's Hawaiian happy hour, AMC 20% off before 4pm, Cinemark $5 Tuesdays, Day's Market 55% off potatoes, Jiffy Lube $15/$20 off, Renaissance Academie $5 cuts / 50% off, Aveda $6 cuts |
+
+Tightening (`sources/local_search.py`, all tested):
+- Ask Tavily for publish dates; drop results posted more than 120 days ago (undated store pages are kept)
+- Prompt: regular prices, memberships, sign-up perks aren't deals; skip old/one-off promos unless current
+- Drop deals with no real store name ("Unknown", or just "Provo")
+- Every $ or % in a deal's title must appear in the search result it cites (blocks made-up numbers)
+- Same store + same numbers = one deal; at most 5 deals per category per run
+
+Still imperfect: dates default to "this week" when the page doesn't say; one grand-opening promo (Quick Quack free washes) slipped through; categories come from the query, so a café can land in "entertainment". Uses 12 of the 1,000 free Tavily searches per full run.
