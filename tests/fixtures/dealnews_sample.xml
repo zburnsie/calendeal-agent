@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made-up items in DealNews' feed format (not real deals). -->
+<rss xmlns:dealnews="https://www.dealnews.com/ns/rss/1.0.htm" xmlns:media="http://search.yahoo.com/mrss/" version="2.0">
+<channel>
+  <title>DealNews - Clothing</title>
+  <item>
+    <title>Trailpeak Men's Fleece Hoodie for $15 + free shipping</title>
+    <link>https://www.dealnews.com/Trailpeak-Mens-Fleece-Hoodie/1.html?iref=rss-c202</link>
+    <description><![CDATA[ <img src='x.png'><div class="snippet summary" title="ignored"><p>With promo codes "CYBER" and "EXTRA20", this hoodie is $35 off. Offer ends December 1. Buy Now at Trailpeak</p></div> ]]></description>
+    <pubDate>Tue, 01 Dec 2026 17:31:09 -0500</pubDate>
+    <dealnews:retailer>Trailpeak</dealnews:retailer>
+    <dealnews:expires>2026-12-01T23:59:00-05:00</dealnews:expires>
+    <dealnews:category>Sweatshirts &amp; Hoodies</dealnews:category>
+    <dealnews:staffPick>true</dealnews:staffPick>
+    <dealnews:price currency="USD">15.00</dealnews:price>
+  </item>
+  <item>
+    <title>Northfield Running Shoes for $49 at Big Box Mart</title>
+    <link>https://www.dealnews.com/Northfield-Running-Shoes/2.html?iref=rss-c202</link>
+    <description><![CDATA[<p>Big Box Mart has these for $49, down from $90. Shipping is free over $35.</p>]]></description>
+    <pubDate>Tue, 01 Dec 2026 16:21:42 -0500</pubDate>
+    <dealnews:retailer>Big Box Mart</dealnews:retailer>
+    <dealnews:expires>2027-03-01T16:21:42-05:00</dealnews:expires>
+    <dealnews:category>Shoes</dealnews:category>
+  </item>
+  <item>
+    <title>Cozyco Cyber Monday Sale: Extra 60% off + free shipping</title>
+    <link>https://www.dealnews.com/Cozyco-Sale/3.html?iref=rss-c202</link>
+    <description><![CDATA[<p>Take an extra 60% off with coupon code “BIGSALE". Deal ends December 2nd. Shop Now at Cozyco</p>]]></description>
+    <pubDate>Tue, 01 Dec 2026 15:22:23 -0500</pubDate>
+    <dealnews:retailer>Cozyco</dealnews:retailer>
+    <dealnews:expires>2026-12-03T03:00:00-05:00</dealnews:expires>
+    <dealnews:category>Clothing &amp; Accessories</dealnews:category>
+  </item>
+  <item><title></title></item>
+</channel>
+</rss>
