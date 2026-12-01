@@ -71,3 +71,12 @@ def test_demo_profiles_get_different_deals():
         results[path] = {d.deal_id for d in match(deals(), p, retriever="tfidf", use_llm=False, today=TODAY)}
     a, b = results["profiles/eats_out.json"], results["profiles/grocery_saver.json"]
     assert a and b and not (a & b)
+
+
+def test_reason_is_trimmed_at_a_word_boundary():
+    from calendeal.matcher import _short
+    long = "You love pizza and eat out with roommates most nights, " * 5
+    out = _short(long)
+    assert len(out) <= 141 and out.endswith("…") and not out[:-1].endswith(" ")
+    assert long.startswith(out[:-1])
+    assert _short("Short and sweet.") == "Short and sweet."

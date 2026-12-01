@@ -4,7 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from calendeal import store
-from calendeal.agent import CalenDealAgent
+from calendeal.agent import EMPTY_RETRIES, NUDGE, CalenDealAgent
 from calendeal.matcher import Pick, Picks, rerank_with_llm, search
 from calendeal.models import UserProfile
 from calendeal.sources import sample
@@ -95,3 +95,48 @@ def test_store_remove_dismisses_and_rebuilds_ics():
 def test_store_respects_weekly_limit():
     added = store.add("L", pool()[:10], limit=3)
     assert len(added) == 3
+
+
+def test_agent_retries_an_empty_reply_then_works():
+    # Small local models sometimes return nothing at all; the agent should nudge and retry.
+    pid = pizza_id()
+    model = ScriptedModel(script=[AIMessage(content=""), tool_call("add_to_calendar", {"deal_ids": [pid]}),
+                                  AIMessage(content="Added it.")])
+    a = CalenDealAgent(UserProfile(name="Retry", hitl_mode="approve"), pool(), model=model, today=TODAY)
+    out = a.chat("add the pizza deal")
+    assert out["pending"] and out["pending"][0].deal_id == pid
+    assert a.decide(approve=True)["reply"] == "Added it."
+
+
+def test_agent_never_returns_a_blank_reply():
+    model = ScriptedModel(script=[AIMessage(content="")])
+    a = CalenDealAgent(UserProfile(name="Blank"), pool(), model=model, today=TODAY)
+    out = a.chat("hello?")
+    assert out["reply"].strip() and out["pending"] is None
+    msgs = a.graph.get_state(a.config).values["messages"]
+    assert sum(m.type == "human" and m.content == NUDGE for m in msgs) == EMPTY_RETRIES  # bounded
+
+
+def test_add_reports_the_calendar_and_empty_calendar_is_clear():
+    pid = pizza_id()
+    model = ScriptedModel(script=[tool_call("my_calendar", {}), tool_call("add_to_calendar", {"deal_ids": [pid]}, "c2"),
+                                  AIMessage(content="ok")])
+    a = CalenDealAgent(UserProfile(name="Cal", hitl_mode="auto"), pool(), model=model, today=TODAY)
+    a.chat("what's on my calendar, then add pizza")
+    tool_msgs = [m for m in a.graph.get_state(a.config).values["messages"] if m.type == "tool"]
+    assert tool_msgs[0].content == "The CalenDeal calendar is empty."
+    assert "The calendar now has:" in tool_msgs[1].content and "Pizza" in tool_msgs[1].content
+
+
+def test_my_calendar_steps_aside_when_add_is_in_the_same_step():
+    # Approve mode: the add waits for approval, so a parallel my_calendar would report the old calendar.
+    pid = pizza_id()
+    both = AIMessage(content="", tool_calls=[{"name": "add_to_calendar", "args": {"deal_ids": [pid]}, "id": "a1"},
+                                             {"name": "my_calendar", "args": {}, "id": "m1"}])
+    model = ScriptedModel(script=[both, AIMessage(content="Added it.")])
+    a = CalenDealAgent(UserProfile(name="Both", hitl_mode="approve"), pool(), model=model, today=TODAY)
+    assert a.chat("add pizza")["pending"]
+    a.decide(approve=True)
+    tools = {m.name: m.content for m in a.graph.get_state(a.config).values["messages"] if m.type == "tool"}
+    assert tools["my_calendar"].startswith("Not checked separately")
+    assert "Pizza" in tools["add_to_calendar"]

@@ -14,6 +14,30 @@ Template:
 
 ---
 
+## 2026-12-01 — Olivia (+ Claude) — branch `main`
+
+**Did:** First live AI run, on a **local model** (Ollama `qwen2.5:7b`, decision D19) instead of DeepSeek. The chat agent works end to end, including **Approve and Reject** in "Ask me first" mode, in a script (5 runs) and in the app. Profile checks pass with the AI rerank. Local search ran live for the first time (5 deals, 2 real). Fixed 3 bugs the live runs exposed: empty replies from the model, a false "there was an issue adding the deal" after Approve, and "why you" lines cut mid-word. Added a warning when the rerank falls back, and beer/alcohol to the eats_out demo's avoid list. 40 tests. Details: `docs/EVALUATION.md` → 2026-12-01.
+
+**How to run locally:** `brew install ollama` (or the Ollama app), `ollama serve`, `ollama pull qwen2.5:7b`, `pip install -r requirements.txt`, then set `CALENDEAL_LLM=ollama:qwen2.5:7b` in `.env` (or prefix commands with it). Expect ~15–35 s for weekly picks and 4–20 s per chat turn on an M-series Mac. If you're demoing old sample deals, also set `CALENDEAL_TODAY=2026-11-22`, or they're all expired.
+
+**Left / next:**
+1. **Local search quality** (Tier 1.3): drop results that are just store/location pages (no offer in the snippet), find queries that return food deals, keep dates/codes when the snippet has them, and make `radius_miles` filter.
+2. **Real deal sources:** no scraping (D7). Find 1–2 deal APIs/feeds whose terms allow this, especially local and student deals.
+3. Slickdeals fixes: store from the merchant link; category keywords.
+4. **Hosting decision** (see Open questions in `DECISIONS.md`): the app as built doesn't fit Vercel. Hugging Face Spaces, or Vercel + a rewrite.
+5. **One DeepSeek run before the demo** (whoever has a key, in their own `.env`).
+6. Real demo snapshot without the sample deals, with `--check-links`; then the evaluation runs (Tier 1.12).
+
+**Broken or unsure:**
+- The rerank fell back once in the app (no reasons) and I couldn't reproduce it in 12 runs; it may have been Ollama being busy with the background local-search run. It now prints `[warn] LLM rerank returned no usable picks` if it happens again.
+- Qwen 7B sometimes misspells ("Burrata bowls", "BGO"). DeepSeek should be better.
+- Only tested on one Mac (M5, 24 GB). A 7B model needs ~5 GB of RAM free.
+- `data/snapshots/2026-11-21.json` and `2026-12-01.json` are not committed: they include the made-up sample deals and links weren't checked.
+
+**Files touched:** `calendeal/agent.py`, `calendeal/matcher.py`, `tests/test_agent.py`, `tests/test_matcher.py`, `tests/fakes.py`, `profiles/eats_out.json`, `requirements.txt`, `.env.example`, `docs/EVALUATION.md`, `docs/HANDOFF.md`, `docs/PRIORITIES.md`, `docs/DECISIONS.md`.
+
+---
+
 ## 2026-11-21 — Olivia (+ Claude) — branch `claude/v1`
 
 **Did:** First local run on a real machine: venv (Python 3.11), `pip install -r requirements.txt`, `.env` from the template. `pytest` passes (35), `try_profiles.py --retriever embed` passes every check, the live Slickdeals feed parses (25 deals), `snapshot` works (59 deals), and the Gradio app loads with no key. Confirmed offline that `deepseek-flash` is a valid DeepSeek id and that thinking is sent as disabled. Results and the Slickdeals problems are in `docs/EVALUATION.md` → "Live run log".

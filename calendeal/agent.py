@@ -21,6 +21,7 @@ from datetime import date
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langchain.tools import ToolRuntime
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
@@ -41,6 +42,7 @@ Rules:
 - When you mention a deal, include its id in square brackets, e.g. [3f2a9c1e0b7d4a11], so the app can show it.
 - Keep replies short: a sentence of context, then a short list of deals with why each fits them.
 - Before adding to the calendar, make sure they asked to add (or clearly agreed). Add by id.
+  add_to_calendar tells you what's on the calendar afterwards, so don't call my_calendar in the same step.
 - Never buy anything, ask for payment info, or message anyone on their behalf.
 """
 
@@ -76,6 +78,19 @@ def _fmt(deals: list[Deal]) -> str:
             line += "\n    (link not safety-checked yet)"
         lines.append(line)
     return "\n".join(lines)
+
+
+# Small local models (e.g. qwen2.5:7b on Ollama) sometimes return a completely empty message: no text,
+# no tool call. Retry a bounded number of times with a nudge (same idea as llm.structured), then fall
+# back to a friendly line so the app never shows a blank reply.
+EMPTY_RETRIES = 2
+NUDGE = ("(Your last reply was empty. Respond to my previous message: call a tool if it needs one, "
+         "otherwise answer in text.)")
+FALLBACK_REPLY = "Sorry, I didn't catch that. Could you say it another way?"
+
+
+def _fmt_calendar(deals: list[Deal]) -> str:
+    return _fmt(deals) if deals else "The CalenDeal calendar is empty."
 
 
 class CalenDealAgent:
@@ -137,7 +152,9 @@ class CalenDealAgent:
             msg = f"Added {len(added)} deal(s) to the CalenDeal calendar."
             if skipped:
                 msg += f" Skipped {skipped} (already on it, dismissed, or weekly limit reached)."
-            return msg
+            # Say what's on the calendar now, so the model doesn't need a separate my_calendar call
+            # (in approve mode that call would run before the add and report an empty calendar).
+            return msg + "\nThe calendar now has:\n" + _fmt_calendar(store.calendar(agent.profile.name))
 
         @tool
         def remove_from_calendar(deal_id: str) -> str:
@@ -146,9 +163,14 @@ class CalenDealAgent:
             return "Removed." if ok else "That deal wasn't on the calendar."
 
         @tool
-        def my_calendar() -> str:
+        def my_calendar(runtime: ToolRuntime) -> str:
             """List the deals currently on the user's CalenDeal calendar."""
-            return _fmt(store.calendar(agent.profile.name))
+            # Models often call this in the same step as add_to_calendar. In approve mode it would run
+            # before the add is approved and report the old calendar, so the model thinks the add failed.
+            last = (runtime.state.get("messages") or [None])[-1]
+            if any(tc.get("name") == "add_to_calendar" for tc in getattr(last, "tool_calls", None) or []):
+                return "Not checked separately: add_to_calendar (same step) reports the calendar after the add."
+            return _fmt_calendar(store.calendar(agent.profile.name))
 
         return [search_deals, weekly_picks, find_local_deals, add_to_calendar, remove_from_calendar, my_calendar]
 
@@ -185,7 +207,30 @@ class CalenDealAgent:
             self._n_pending = max(len(requests), 1)
             pending = [d for d in self.pool if d.deal_id in {i.strip("[] ") for i in ids}]
             return {"reply": "Want me to add these to your calendar?", "pending": pending}
-        return {"reply": result["messages"][-1].text, "pending": None}
+        return {"reply": self._reply_text(result), "pending": None}
+
+    @staticmethod
+    def _reply_text(result: dict) -> str:
+        """The model's final reply, or "" if the conversation doesn't end with one."""
+        msgs = result.get("messages") or []
+        if not msgs or msgs[-1].type != "ai":
+            return ""
+        return (msgs[-1].text or "").strip()
+
+    def _is_empty(self, result: dict) -> bool:
+        return "__interrupt__" not in result and not self._reply_text(result)
+
+    def _run(self, payload) -> dict:
+        """Invoke the graph; retry an empty model reply up to EMPTY_RETRIES times, then fall back."""
+        result = self.graph.invoke(payload, self.config)
+        for _ in range(EMPTY_RETRIES):
+            if not self._is_empty(result):
+                break
+            result = self.graph.invoke({"messages": [{"role": "user", "content": NUDGE}]}, self.config)
+        out = self._result(result)
+        if out["pending"] is None and not out["reply"].strip():
+            out["reply"] = FALLBACK_REPLY
+        return out
 
     def chat(self, message: str) -> dict:
         if self.graph is None:
@@ -193,10 +238,10 @@ class CalenDealAgent:
             hits = matcher.search(self.pool, self.profile, message, k=6, today=self.today)
             return {"reply": "(No LLM key set, so here are the closest matching deals.)\n\n" + _fmt(hits),
                     "pending": None}
-        return self._result(self.graph.invoke({"messages": [{"role": "user", "content": message}]}, self.config))
+        return self._run({"messages": [{"role": "user", "content": message}]})
 
     def decide(self, approve: bool, reason: str = "") -> dict:
         decision = {"type": "approve"} if approve else {"type": "reject", "message": reason or "User said no."}
         decisions = [decision] * getattr(self, "_n_pending", 1)  # one decision per paused tool call
         self._n_pending = 0
-        return self._result(self.graph.invoke(Command(resume={"decisions": decisions}), self.config))
+        return self._run(Command(resume={"decisions": decisions}))

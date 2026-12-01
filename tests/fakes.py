@@ -20,7 +20,8 @@ class ScriptedModel(BaseChatModel):
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
-        msg = self.script[min(self.calls, len(self.script) - 1)]
+        # fresh copy with a new id each call, like a real model (LangGraph merges messages that share an id)
+        msg = self.script[min(self.calls, len(self.script) - 1)].model_copy(update={"id": None})
         self.calls += 1
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
