@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-01 — Tessa (+ Claude) — branch `tessa/opportunities-matrix`
+
+**Did:** Scored 5 more ideas in `Agentic_Opportunities_Matrix_v2.xlsx` (rows 20–24: travel plan-B finder, finding and remembering deals, reminders to see friends, overall travel planner, matching people to hobbies). Fixed the Score column (M20–M37): the weights are now locked to row 18 (`$B$18` etc.). Before, each row pointed at a different, wrong row. Set up a Python 3.12 venv with `uv venv --python 3.12` (the Mac only had 3.14); `pytest` passes.
+
+**Left / next:** No code changes. Tessa hasn't picked a Tier item yet.
+
+**Broken or unsure:** Nothing.
+
+**Files touched:** `Agentic_Opportunities_Matrix_v2.xlsx`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (later) — Olivia (+ Claude) — branch `olivia/deepseek-live-check`
 
 **Did:** First runs on **DeepSeek**: everything passes (13/13 live checks, all profile checks, Approve/Reject clicked through in the app). Added `scripts/live_check.py` and the **Live LLM check** workflow, so anyone on the team can test the real model from GitHub (Actions → Live LLM check → Run workflow) without having the key. Fixed empty rerank picks on local models. Results: `docs/EVALUATION.md`.
