@@ -11,7 +11,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 |---|---|---|---|
 | 1.1 | Problem statement written, with real cited stats | 🟡 | `docs/PRODUCT_SPEC.md`. Stats need sources. |
 | 1.2 | Deal ingestion from **APIs / RSS** (Slickdeals feed first) | 🟡 | `calendeal/sources/slickdeals.py` |
-| 1.3 | **Local deals for Provo/Utah** via agent web search, limited by location/radius | 🟡 | `sources/local_search.py` ran live 12-01 (Qwen): 5 deals, 2 real. Needs tuning (store pages counted as deals, food searches empty, no dates) + radius filter |
+| 1.3 | **Local deals for Provo/Utah** via agent web search, limited by location/radius | 🟡 | Tuned 12-01: retries + offer filter → ~5 real deals per run (DeepSeek). Food and grocery still thin; free search (ddgs) is flaky. Next: Tavily search API and/or Kroger API (Smith's); radius filter |
 | 1.4 | One-week **snapshot** ("mega scrape") saved to `data/snapshots/` | 🟡 | `python -m calendeal.main snapshot` |
 | 1.5 | **Middleware**: drop expired deals + check every link with **VirusTotal**, run once per snapshot, within free API limits | 🟡 | `calendeal/middleware.py` |
 | 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | ✅ | `calendeal/matcher.py`; embed + LLM rerank pass every `try_profiles` check (12-01) |
