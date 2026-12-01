@@ -30,13 +30,3 @@ def test_ics_escapes_and_folds():
     assert all(len(line.encode()) <= 75 for line in text.split("\r\n"))
     assert text.startswith("BEGIN:VCALENDAR") and text.rstrip().endswith("END:VCALENDAR")
 
-
-def test_gcal_event_matches():
-    import pytest
-
-    pytest.importorskip("googleapiclient")
-    from calendeal.gcal import to_event
-
-    ev = to_event(deal(promo_code="X1"))
-    assert ev["end"]["date"] == "2026-11-30"
-    assert "Promo code: X1" in ev["description"]

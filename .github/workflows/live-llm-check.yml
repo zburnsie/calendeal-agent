@@ -27,6 +27,7 @@ jobs:
     env:
       CALENDEAL_LLM: deepseek:deepseek-flash
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}   # optional: local search falls back to free search without it
       CALENDEAL_TODAY: "2026-11-22"   # sample deals run the week of Nov 23
       PYTHONUNBUFFERED: "1"
     steps:

@@ -26,6 +26,30 @@ Template:
 
 ---
 
+## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/calendar-subscribe`
+
+**Did:** Phase 2 delivery: each user now gets a **private calendar subscribe link** (Calendar tab → "Subscribe in Apple Calendar" / "Add to Google Calendar"). Subscribe once; after that whatever the user or the agent adds or removes shows up on its own. The `.ics` download is still there as a fallback. **Removed** the Google Calendar API option (`gcal.py`, `--gcal`, Google libraries) (D20). The app now runs as one server for the app and the feeds (`python -m app.app` still works). 45 tests.
+
+**Left / next:** Try subscribing on a real phone once the app is hosted (Google can't reach localhost; Apple Calendar on the same Mac can subscribe to the local link). When hosting, check the links show the public URL; if not, set `CALENDEAL_PUBLIC_URL`.
+
+**Broken or unsure:** Not yet tested in a real calendar app (only that the feed serves a valid calendar with the right events and the buttons point at the right links). Hosted disks on free tiers may reset, which would reset users' calendars and links.
+
+**Files touched:** `calendeal/feed.py` (new), `calendeal/store.py`, `calendeal/ics.py`, `app/app.py`, `calendeal/main.py`, `calendeal/gcal.py` (deleted), `requirements.txt`, `tests/test_feed.py` (new), `tests/test_calendar.py`, `README.md`, `.env.example`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
+## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/local-search-tuning`
+
+**Did:** Local search: retries, better Provo/student queries, drops results with no stated offer, and **Tavily search** (D21) with the free search as fallback. Counted real deals: 30 (25 Slickdeals + 5 local). 47 tests.
+
+**Left / next (needs a person):** Make a Tavily account (tavily.com, free, no card; there's a student program), then put the key in **three** places: your `.env` as `TAVILY_API_KEY=`, the team vault/wherever you keep keys, and a GitHub repo secret named `TAVILY_API_KEY` (the Live LLM check workflow already reads it). Then run `CALENDEAL_LOCAL_SEARCH=1 python -m calendeal.main snapshot --sources slickdeals local_search` and compare with the 5 local deals we get on free search.
+
+**Broken or unsure:** Tavily itself is untested with a real key (a fake key got the expected 401 from the real API and fell back correctly). Watch the credit use: ~13 per full local search.
+
+**Files touched:** `calendeal/sources/local_search.py`, `tests/test_local_search.py`, `.env.example`, `.github/workflows/live-llm-check.yml`, `docs/DATA_SOURCES.md`, `docs/DECISIONS.md`, `docs/EVALUATION.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (later) — Olivia (+ Claude) — branch `olivia/deepseek-live-check`
 
 **Did:** First runs on **DeepSeek**: everything passes (13/13 live checks, all profile checks, Approve/Reject clicked through in the app). Added `scripts/live_check.py` and the **Live LLM check** workflow, so anyone on the team can test the real model from GitHub (Actions → Live LLM check → Run workflow) without having the key. Fixed empty rerank picks on local models. Results: `docs/EVALUATION.md`.

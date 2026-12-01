@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 import gradio as gr  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from calendeal import llm, matcher, store  # noqa: E402
+from calendeal import feed, llm, matcher, store  # noqa: E402
 from calendeal.agent import CalenDealAgent  # noqa: E402
 from calendeal.models import CATEGORIES, MAX_DEALS_CAP, Deal, UserProfile  # noqa: E402
 
@@ -58,6 +58,13 @@ CSS = """
         background: var(--color-accent-soft); }
 .badge.warn {background: #fde68a; color: #78350f;}
 .empty {opacity: .7; text-align: center; padding: 18px;}
+.sub {border: 1px solid var(--border-color-primary); border-radius: 14px; padding: 12px 14px; margin: 8px 0;}
+.sub .subbtn {display: block; text-align: center; padding: 10px; margin: 6px 0; border-radius: 10px;
+              background: var(--button-primary-background-fill); color: var(--button-primary-text-color) !important;
+              text-decoration: none; font-weight: 600;}
+.sub .subbtn.off {opacity: .45; cursor: not-allowed;}
+.sub code {word-break: break-all; font-size: .8em;}
+.sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
 /* keep all 4 tabs on one row at phone width */
 .tab-container button {padding: 0 10px !important; font-size: 14px !important;}
 """
@@ -188,7 +195,8 @@ def find_deals(session: dict):
     return cards(picks, "No deals matched yet. Try more categories or interests."), choices, add_btn, added_note
 
 
-def save_and_find(name, cats, interests, stores, brands, avoid, notes, location, radius, online, mode, limit):
+def save_and_find(name, cats, interests, stores, brands, avoid, notes, location, radius, online, mode, limit,
+                  request: gr.Request = None):
     if not (name or "").strip():
         raise gr.Error("Add your name first.")
     p = UserProfile(
@@ -199,6 +207,7 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
     )
     store.save_profile(p)
     session = build_session(p)
+    session["base_url"] = feed.public_base(dict(request.headers) if request is not None else None)
     picks_html, choices, add_btn, note = find_deals(session)
     return (session, about_md(p), picks_html, choices, add_btn, note, *calendar_view(session),
             [], gr.update(visible=False), gr.Tabs(selected="week"))
@@ -214,15 +223,42 @@ def add_selected(session: dict, ids: list[str]):
     return (picks_html, choices, add_btn, f"✅ Added {len(added)} deal(s) to your calendar.", *calendar_view(session))
 
 
+def subscribe_box(session: dict) -> str:
+    """One-tap subscribe links (calendeal/feed.py). Subscribing once keeps the calendar up to date."""
+    if not session:
+        return '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
+    e = html.escape
+    lk = feed.links(session["profile"].name, session.get("base_url") or feed.public_base())
+    local_note = "" if lk["public"] else (
+        '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
+        "computer can subscribe now; Google Calendar needs the app online (e.g. Hugging Face) first.</p>")
+    google_btn = (
+        f'<a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Add to Google Calendar</a>'
+        if lk["public"] else
+        '<span class="subbtn off" title="Google fetches the calendar from its own servers, which can\'t reach this computer">'
+        "Add to Google Calendar (works once the app is online)</span>")
+    return (
+        '<div class="sub"><b>Get these deals on your phone\'s calendar</b>'
+        '<p class="meta">Subscribe once. After that, whatever you or the agent add or remove shows up on its own '
+        "(Apple checks about hourly; Google can take a few hours).</p>"
+        f'<a class="subbtn" href="{e(lk["apple"])}">Subscribe in Apple Calendar</a>'
+        f"{google_btn}"
+        f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
+        '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
+        f"{local_note}</div>"
+    )
+
+
 def calendar_view(session: dict):
     if not session:
-        return cards([], "Nothing yet."), gr.update(choices=[]), None
+        return cards([], "Nothing yet."), gr.update(choices=[]), None, subscribe_box(session)
     p = session["profile"]
     deals = sorted(store.calendar(p.name), key=lambda d: d.start)
     return (
         cards(deals, "Nothing on your CalenDeal calendar yet."),
         gr.update(choices=[(choice_label(d), d.deal_id) for d in deals], value=[]),
         str(store.ics_path(p.name)),
+        subscribe_box(session),
     )
 
 
@@ -295,13 +331,13 @@ def build() -> gr.Blocks:
                 refresh = gr.Button("Refresh picks")
 
             with gr.Tab("Calendar", id="cal"):
-                gr.Markdown("Download the file and open it: it imports into **Apple Calendar** or **Google Calendar** "
-                            "(Google: Settings → Import & export). Everything lands on one CalenDeal calendar, so "
-                            "you can hide all deals at once.")
-                ics_file = gr.File(label="Your CalenDeal calendar (.ics)", interactive=False)
+                subscribe_html = gr.HTML(subscribe_box(None))
                 cal_html = gr.HTML()
                 remove_choices = gr.CheckboxGroup(label="Remove from calendar")
                 remove_btn = gr.Button("Remove selected")
+                with gr.Accordion("One-time download instead (.ics file)", open=False):
+                    gr.Markdown("Imports a copy that won't update. Subscribing above is better.")
+                    ics_file = gr.File(label="Your CalenDeal calendar (.ics)", interactive=False)
 
             with gr.Tab("Chat", id="chat"):
                 bot = gr.Chatbot(height=420, label="CalenDeal agent")
@@ -317,21 +353,30 @@ def build() -> gr.Blocks:
         form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit]
         existing.change(load_existing, existing, form)
         go.click(save_and_find, form,
-                 [session, about, picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file,
+                 [session, about, picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html,
                   bot, approve_row, tabs])
         add_btn.click(add_selected, [session, pick_choices],
-                      [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file])
+                      [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html])
         refresh.click(lambda s: find_deals(s) if s else (gr.update(),) * 4, session,
                       [picks_html, pick_choices, add_btn, week_note])
-        remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file])
+        remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
         msg.submit(chat, [session, msg, bot], [bot, msg, pending_html, approve_row])
         yes.click(lambda s, h: decide(s, True, h), [session, bot],
-                  [bot, pending_html, approve_row, cal_html, remove_choices, ics_file])
+                  [bot, pending_html, approve_row, cal_html, remove_choices, ics_file, subscribe_html])
         no.click(lambda s, h: decide(s, False, h), [session, bot],
-                 [bot, pending_html, approve_row, cal_html, remove_choices, ics_file])
+                 [bot, pending_html, approve_row, cal_html, remove_choices, ics_file, subscribe_html])
     return demo
 
 
+def serve() -> None:
+    """One server for both the app and the calendar subscribe feeds (/feed/<token>.ics)."""
+    import uvicorn
+    from fastapi import FastAPI
+
+    api = feed.add_routes(FastAPI())  # feed route first: the Gradio mount at "/" catches everything else
+    api = gr.mount_gradio_app(api, build(), path="/", theme=THEME, css=CSS, allowed_paths=[str(ROOT / "data")])
+    uvicorn.run(api, host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "7860")))
+
+
 if __name__ == "__main__":
-    build().launch(theme=THEME, css=CSS, server_name=os.getenv("HOST", "127.0.0.1"),
-                   server_port=int(os.getenv("PORT", "7860")), allowed_paths=[str(ROOT / "data")])
+    serve()

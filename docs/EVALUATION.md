@@ -99,3 +99,44 @@ New: `scripts/live_check.py` (13 PASS/FAIL checks: smoke test, chat with Approve
 DeepSeek vs local Qwen 7B: chat turns 1–8 s (Qwen 4–25 s), weekly picks ~2 s (Qwen 15–35 s), better replies ("it's Tuesday, not the weekend, but it's a solid BOGO"; "That's 1 of 6 weekly slots"), no empty replies, no false "add failed".
 
 Also fixed: Qwen sometimes returned `{"picks": []}` for the rerank, which silently dropped the "why you" lines. `Picks` now requires at least one pick (0/4 → 4/4 on Qwen).
+
+### 2026-12-01 (evening): real deals only (Olivia + Claude)
+
+**How many real deals:** a snapshot with only real sources (`snapshot --sources slickdeals local_search`) has **30**: 25 Slickdeals (national, online) + 5 local. Everything shown in the app and tests before this was the made-up `sample_deals.json`.
+
+**Local search tuning** (`sources/local_search.py`): retries (the free `ddgs` search fails about half the time on the first try), new Provo/student queries, and a guard that drops results with no stated offer (store home/location pages). One DeepSeek run, after: 5 deals, all actual offers:
+Megaplex $5 MegaReelDeals · Paul Mitchell School Provo Wednesday discount day · Craig's Cuts weekly discount day · Jiffy Lube free fluid top-off · Red Robin happy hour (drinks only, so filtered for profiles that avoid alcohol).
+
+**Demo profiles on real deals only (DeepSeek rerank):**
+
+| Profile | Picks | Notes |
+|---|---|---|
+| online_shopper | 8 | Good: $26 running shoes, Banana Republic stackable codes, $30 4K webcam, gifts |
+| eats_out | 2 | Megaplex $5 tickets, 20% off Starbucks gift cards. **No real local food deals** |
+| grocery_saver | 3 | Jiffy Lube + two haircut discount days. **No grocery deals at all** |
+
+**Where more real deals could come from** (checked 12-01; official APIs, not scraping):
+- **Tavily** search API (built for agents): 1,000 free searches/month, no card, and a "Free for students" program. Would replace the flaky free search. Needs someone to make an account; key goes in the vault/`.env` and a repo secret.
+- **Brave Search API**: about $5 of free calls/month (~1,000 searches); card may be required.
+- **Google Custom Search API**: closed to new customers. Not an option.
+- **Kroger Developer API** (Smith's is a Kroger store): could give real grocery sale prices for a Provo store. Docs page didn't load for us; still to check.
+- More Slickdeals feeds (Popular, Freebies): one line in `FEEDS`, but same robots.txt question as the main feed, still open with the professor.
+
+### 2026-12-01 (night): Tavily search (Olivia's key) + tightening
+
+Same 12 searches, DeepSeek extraction:
+
+| Search | Local deals | Food | Notes |
+|---|---|---|---|
+| Free search (`ddgs`) | 5 | 0 | ~half the searches fail |
+| Tavily, first run | 24 | 6 | ~5–8 weren't good: a 2018 Instagram post, a 2021 article, regular prices, a membership price, a birthday perk, a duplicate |
+| Tavily, tightened | **16** | 4 | Brick Oven 15% off for BYU/UVU students, Sweet's Hawaiian happy hour, AMC 20% off before 4pm, Cinemark $5 Tuesdays, Day's Market 55% off potatoes, Jiffy Lube $15/$20 off, Renaissance Academie $5 cuts / 50% off, Aveda $6 cuts |
+
+Tightening (`sources/local_search.py`, all tested):
+- Ask Tavily for publish dates; drop results posted more than 120 days ago (undated store pages are kept)
+- Prompt: regular prices, memberships, sign-up perks aren't deals; skip old/one-off promos unless current
+- Drop deals with no real store name ("Unknown", or just "Provo")
+- Every $ or % in a deal's title must appear in the search result it cites (blocks made-up numbers)
+- Same store + same numbers = one deal; at most 5 deals per category per run
+
+Still imperfect: dates default to "this week" when the page doesn't say; one grand-opening promo (Quick Quack free washes) slipped through; categories come from the query, so a café can land in "entertainment". Uses 12 of the 1,000 free Tavily searches per full run.
