@@ -16,7 +16,7 @@ Why: most organizations treat scraping as using their computing resources even w
 |---|---|---|---|
 | Slickdeals Frontpage RSS | National, online, Amazon-heavy (also household items, not only electronics) | RSS: `https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1` | 🟡 `sources/slickdeals.py` |
 | Slickdeals Popular / Coupons / Freebies RSS | Same, broader | Same URL pattern, other `mode` / `forumchoice` values | add to `FEEDS` list |
-| Local web search (agent) | Provo/Orem restaurants, local shops, oil changes | LLM with a web-search tool: "deals this week near {location} for {category}" → structured `Deal` JSON | ⬜ `sources/local_search.py` stub |
+| Local web search (agent) | Provo/Orem restaurants, local shops, oil changes, haircuts, movies | **Tavily search API** when `TAVILY_API_KEY` is set (official API, 1 credit per search, free 1,000/month); otherwise free DuckDuckGo via `ddgs`. LLM turns result snippets into `Deal`s; drops anything without a stated offer or not from a real result URL | 🟡 `sources/local_search.py` (~5 real deals per run on free search) |
 | Hand-entered / mailers | Anything a teammate finds (e.g., a Cafe Rio mailer) | Add to `data/sample_deals.json` | ✅ |
 | Paper coupon photo | Mailers | Vision model → `Deal` | Tier 3 |
 | Agent-owned inbox | Store promo emails | Gmail API on a project-only address | Tier 2 |

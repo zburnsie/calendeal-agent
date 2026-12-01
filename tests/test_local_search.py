@@ -65,6 +65,7 @@ def test_names_an_offer():
 
 
 def test_web_search_retries_then_succeeds(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     import sys
     import types
 
@@ -80,3 +81,47 @@ def test_web_search_retries_then_succeeds(monkeypatch):
     monkeypatch.setitem(sys.modules, "ddgs", types.SimpleNamespace(DDGS=FakeDDGS))
     monkeypatch.setattr(local_search.time, "sleep", lambda s: None)
     assert local_search.web_search("q")[0]["url"] == "https://x.example" and calls["n"] == 2
+
+
+class FakeResponse:
+    def __init__(self, status, payload=None):
+        self.status_code, self._payload = status, payload or {}
+
+    def json(self):
+        return self._payload
+
+
+def test_tavily_used_when_key_set(monkeypatch):
+    import requests
+
+    sent = {}
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        sent.update(url=url, auth=headers["Authorization"], body=json)
+        return FakeResponse(200, {"results": [{"title": "BOGO bowls", "url": "https://cafex.example",
+                                               "content": "Buy one get one", "score": 0.9}]})
+
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test")
+    monkeypatch.setattr(requests, "post", fake_post)
+    out = local_search.web_search("bogo Provo")
+    assert out == [{"title": "BOGO bowls", "url": "https://cafex.example", "snippet": "Buy one get one"}]
+    assert sent["url"] == "https://api.tavily.com/search" and sent["auth"] == "Bearer tvly-test"
+    assert sent["body"]["query"] == "bogo Provo" and sent["body"]["search_depth"] == "basic"
+    assert local_search.search_backend() == "tavily"
+
+
+def test_tavily_failure_falls_back_to_free_search_without_leaking_key(monkeypatch, capsys):
+    import requests
+
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-secret-value")
+    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResponse(432))
+    monkeypatch.setattr(local_search, "ddgs_search", lambda q, n, t: [{"title": "t", "url": "u", "snippet": "s"}])
+    assert local_search.web_search("q")[0]["url"] == "u"
+    out = capsys.readouterr().out
+    assert "HTTP 432" in out and "tvly-secret-value" not in out
+
+
+def test_no_key_means_free_search(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.setattr(local_search, "ddgs_search", lambda q, n, t: [{"title": "t", "url": "free", "snippet": "s"}])
+    assert local_search.search_backend() == "ddgs" and local_search.web_search("q")[0]["url"] == "free"

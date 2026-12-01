@@ -1,8 +1,9 @@
 """Local deals (Provo / Utah County by default) found with web search + the LLM. Tier 1.3.
 
 How it works:
-  1. For each category, run a web search like "pizza deals this week Provo UT" (DuckDuckGo via the
-     free `ddgs` package, so no search API key is needed).
+  1. For each category, run a web search like "pizza deals this week Provo UT". With TAVILY_API_KEY
+     set, that's the Tavily search API (built for agents; free tier 1,000 searches/month). Without it,
+     or if Tavily fails, it's DuckDuckGo via the free `ddgs` package (no key, but flaky).
   2. Hand ONLY the search snippets (title, link, summary) to the LLM and ask for structured deals
      (Pydantic schema + bounded retry, same as the Lab 4 structured-output script).
   3. Keep a deal only if its URL is one of the search results: the model can't invent a source.
@@ -40,6 +41,7 @@ QUERIES = {
     "health & beauty": ["haircut student discount", "pharmacy weekly deals"],
 }
 SEARCH_TRIES = 3  # ddgs is free but flaky: the same query often fails once and works on a retry
+TAVILY_URL = "https://api.tavily.com/search"  # docs: docs.tavily.com/documentation/api-reference/endpoint/search
 
 # A real deal names an offer. Store home pages and location pages don't (seen in the 12-01 run).
 OFFER_RE = re.compile(
@@ -68,7 +70,40 @@ class FoundDeals(BaseModel):
     deals: list[FoundDeal]
 
 
+def search_backend() -> str:
+    return "tavily" if os.getenv("TAVILY_API_KEY", "").strip() else "ddgs"
+
+
+def tavily_search(query: str, max_results: int = RESULTS_PER_QUERY) -> list[dict]:
+    """One Tavily basic search (1 credit). Raises on HTTP errors (401 bad key, 429 rate limit, 432 out of credits)."""
+    import requests
+
+    r = requests.post(
+        TAVILY_URL,
+        headers={"Authorization": f"Bearer {os.environ['TAVILY_API_KEY'].strip()}"},
+        json={"query": query, "max_results": max_results, "search_depth": "basic", "topic": "general",
+              "country": "united states", "include_answer": False},
+        timeout=20,
+    )
+    if r.status_code != 200:
+        raise RuntimeError(f"Tavily search failed (HTTP {r.status_code})")  # never include the key
+    return [
+        {"title": x.get("title", ""), "url": x.get("url", ""), "snippet": x.get("content", "")}
+        for x in r.json().get("results", [])
+    ]
+
+
 def web_search(query: str, max_results: int = RESULTS_PER_QUERY, tries: int = SEARCH_TRIES) -> list[dict]:
+    """Tavily if TAVILY_API_KEY is set (falls back to free search if it fails), else free DuckDuckGo search."""
+    if search_backend() == "tavily":
+        try:
+            return tavily_search(query, max_results)
+        except Exception as e:
+            print(f"[warn] {e}; using the free search for '{query}'")
+    return ddgs_search(query, max_results, tries)
+
+
+def ddgs_search(query: str, max_results: int = RESULTS_PER_QUERY, tries: int = SEARCH_TRIES) -> list[dict]:
     from ddgs import DDGS
 
     for attempt in range(tries):
@@ -150,6 +185,7 @@ def search(
     if extra:
         plan.insert(0, ("shopping" if not categories else categories[0], extra))
 
+    print(f"  local_search: {len(plan)} searches via {search_backend()}")
     deals: list[Deal] = []
     for cat, q in plan:
         try:
