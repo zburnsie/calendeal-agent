@@ -22,10 +22,6 @@ ddgs>=9.0
 chromadb>=0.5
 sentence-transformers>=3.0
 
-# optional: write straight to Google Calendar (python -m calendeal.main match --gcal)
-google-api-python-client>=2.130
-google-auth-oauthlib>=1.2
-google-auth-httplib2>=0.2
 
 # optional: only if a source really has to scrape HTML
 beautifulsoup4>=4.12

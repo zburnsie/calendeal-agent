@@ -36,7 +36,7 @@ def _fold(line: str) -> str:
 
 
 def describe(deal: Deal) -> str:
-    """Event notes. Shared with gcal.py so both calendars say the same thing."""
+    """Event notes: where, why you, promo code, details, link, end date."""
     lines = [f"{deal.store} · {deal.channel}"]
     if deal.reason:
         lines.append(f"Why you: {deal.reason}")
@@ -96,6 +96,9 @@ def build_ics(deals: list[Deal], calendar_name: str | None = None) -> str:
         f"X-WR-CALNAME:{_esc(name)}",
         f"X-WR-TIMEZONE:{tz}",
         "X-WR-CALDESC:Deals picked for you by the CalenDeal Agent. Hide this calendar to hide all deals.",
+        # how often subscribed calendars should re-check the feed (Apple honors this; Google sets its own pace)
+        "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+        "X-PUBLISHED-TTL:PT1H",
     ]
     for d in deals:
         lines += to_vevent(d, minutes, stamp)

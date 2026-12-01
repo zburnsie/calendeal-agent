@@ -17,7 +17,7 @@ flowchart LR
     P["User profile<br/>intake checkboxes + notes"] --> R
     V --> R["4. Match<br/>filters → semantic search → LLM rerank + 'why you'"]
     R --> H{"5. HITL mode"}
-    H -- auto --> C["6. Calendar<br/>.ics feed (Apple + Google)<br/>or Google Calendar API"]
+    H -- auto --> C["6. Calendar<br/>private .ics subscribe link<br/>(Apple + Google)"]
     H -- approve --> U["Deal cards in the app:<br/>tap to keep"] --> C
     V --> Chat["RAG chat agent<br/>tools: search_deals, add_to_calendar"]
     Chat --> C
@@ -39,8 +39,7 @@ flowchart LR
 | `calendeal/llm.py` | One place to get the chat model (`init_chat_model`), DeepSeek by default; `structured()` = Pydantic + bounded retry | ✅ |
 | `calendeal/store.py` | Per-user profile, calendar, dismissed deals; rebuilds the `.ics` on every change | ✅ |
 | `calendeal/ics.py` | Builds a `.ics` calendar from picked deals (works with Apple, Google, Outlook) | ✅ |
-| `calendeal/gcal.py` | Writes directly to Google Calendar through its API (optional path) | ✅ (existing) |
-| `calendeal/main.py` | CLI: `snapshot`, `match`, `--ics`, `--gcal` | ✅ |
+| `calendeal/main.py` | CLI: `snapshot`, `match`, `--ics` | ✅ |
 | `calendeal/agent.py` | RAG chat agent (LangChain `create_agent` + tools + `HumanInTheLoopMiddleware`) | ✅ v1 |
 | `calendeal/sources/local_search.py` | Web search (ddgs, no key) → LLM extracts deals (Pydantic); drops deals whose URL wasn't in the results | ✅ v1 |
 | `app/app.py` | Gradio web app, mobile layout: intake, weekly picks, calendar, chat | ✅ v1 |
@@ -62,7 +61,11 @@ Full definitions: `calendeal/models.py`.
 
 ## Calendar: why `.ics` is the default
 
-One teammate uses Apple Calendar, so the Google-only API wasn't enough. An `.ics` file can be imported anywhere. Served from a URL, it becomes a **subscription**: when we regenerate the file (say, after a user swipes a deal away), every subscribed calendar updates. The Google API path (`gcal.py`) stays available for anyone who wants it.
+One teammate uses Apple Calendar, so the Google-only API wasn't enough. An `.ics` file can be imported anywhere. Served from a URL, it becomes a **subscription**: when we regenerate the file (say, after a user swipes a deal away), every subscribed calendar updates. That's how the app delivers deals: each user gets a private subscribe link (see "Calendar subscribe link" below). The Google Calendar API path was removed (D20): Google-only, and every user would need a Google sign-in.
+
+### Calendar subscribe link
+
+`calendeal/feed.py`: every user gets a secret token (`data/users/<user>/feed_token`), and the app serves their calendar at `<app url>/feed/<token>.ics`, rebuilt from `calendar.json` on every request. The Calendar tab shows **Subscribe in Apple Calendar** (`webcal://` link) and **Add to Google Calendar** (`calendar.google.com/calendar/r?cid=…`). The `.ics` asks subscribers to refresh hourly (Apple honors it; Google refreshes on its own schedule, often every few hours). The app and the feed run on one server (`app/app.py` → `serve()`: FastAPI + Gradio). Set `CALENDEAL_PUBLIC_URL` when hosting if the app can't work out its own URL. Google can't reach `localhost`, so Google subscriptions need the hosted app.
 
 Each event is all-day across the deal window, has a reminder before it starts, and includes the store, the "why you" line, the promo code, and the link.
 

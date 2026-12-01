@@ -6,7 +6,6 @@
     # 2. match a profile and write a calendar
     python -m calendeal.main match --profile profiles/eats_out.json --snapshot latest --ics out/eats_out.ics
     python -m calendeal.main match --profile profiles/example.json --dry-run          # live sources, print only
-    python -m calendeal.main match --profile profiles/example.json --gcal             # push to Google Calendar
 
 Options for evaluation runs (docs/EVALUATION.md): --retriever tfidf|embed|auto, --no-llm, --today YYYY-MM-DD
 """
@@ -64,15 +63,11 @@ def cmd_match(args) -> None:
                 keep.append(d)
         picks = keep
 
-    if args.gcal:
-        from calendeal.gcal import add_deals  # imported late so other paths don't need Google libs/auth
-        n = add_deals(picks)
-        print(f"\nAdded {n} new event(s) to the CalenDeal Google calendar")
-    else:
-        from calendeal.ics import write_ics
-        out = args.ics or f"out/{profile.name.lower().replace(' ', '_')}.ics"
-        path = write_ics(picks, out)
-        print(f"\nWrote {len(picks)} event(s) to {path}. Import it into Apple or Google Calendar.")
+    from calendeal.ics import write_ics
+    out = args.ics or f"out/{profile.name.lower().replace(' ', '_')}.ics"
+    path = write_ics(picks, out)
+    print(f"\nWrote {len(picks)} event(s) to {path}. Import it into Apple or Google Calendar, "
+          "or use the web app's subscribe link so it stays up to date.")
 
 
 def main() -> None:
@@ -87,7 +82,6 @@ def main() -> None:
     ap.add_argument("--no-llm", action="store_true", help="skip the LLM rerank step")
     ap.add_argument("--today", help="pretend today is this date (YYYY-MM-DD), for demos on an old snapshot")
     ap.add_argument("--ics", help="where to write the .ics file (default out/<profile>.ics)")
-    ap.add_argument("--gcal", action="store_true", help="write to Google Calendar via API instead of .ics")
     ap.add_argument("--yes", "-y", action="store_true", help="approve all picks (skip approve-mode prompts)")
     ap.add_argument("--dry-run", action="store_true", help="print matches, don't write any calendar")
     args = ap.parse_args()
