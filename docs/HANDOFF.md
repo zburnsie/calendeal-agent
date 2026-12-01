@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-01 — Zach (+ Claude) — branch `zach/dealnews-source`
+
+**Did:** New source `calendeal/sources/dealnews.py`: DealNews' per-category RSS feeds (clothing, electronics, computers, home, beauty, gaming, movies/books, car, sports, school). Unlike Slickdeals' RSS, each item has a **real expiry date** (converted to Utah time), the **retailer** as a field, a fine-grained **product type** ("shoes", "coats") that brand-loyal matching can use, and **promo codes** (stacked codes kept together: `CYBER + EXTRA20`). Sets `brand` when the deal is on the brand's own store. Checked `robots.txt` (feeds allowed, 2-second delay, which `fetch()` follows). Tried the parser on a real clothing feed copied from a browser: 47 deals, 22 with real end dates, 23 with codes, 40 with a product type, and the matcher ranked Under Armour running shoes/hoodies first for a matching profile. 62 tests.
+
+**Left / next:** Run `python -m calendeal.sources.dealnews` on a laptop (the dev container can't reach the live feed), then `python -m calendeal.main snapshot --sources slickdeals dealnews local_search`. Comment out feeds in `FEEDS` that bring junk for our profiles.
+
+**Broken or unsure:** The same sale can show up from both Slickdeals and DealNews with different titles; `deal_id` won't catch that, so the LLM rerank's "prefer variety" is the only guard for now. DealNews has no food/restaurant or grocery feed in our list, so local search is still the only source there.
+
+**Files touched:** `calendeal/sources/dealnews.py` (new), `calendeal/sources/__init__.py`, `tests/test_dealnews.py` (new), `tests/fixtures/dealnews_sample.xml` (new, made-up items), `docs/DATA_SOURCES.md`, `docs/ARCHITECTURE.md`, `docs/PRIORITIES.md`, `README.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/calendar-subscribe`
 
 **Did:** Phase 2 delivery: each user now gets a **private calendar subscribe link** (Calendar tab → "Subscribe in Apple Calendar" / "Add to Google Calendar"). Subscribe once; after that whatever the user or the agent adds or removes shows up on its own. The `.ics` download is still there as a fallback. **Removed** the Google Calendar API option (`gcal.py`, `--gcal`, Google libraries) (D20). The app now runs as one server for the app and the feeds (`python -m app.app` still works). 45 tests.
