@@ -80,3 +80,12 @@ def test_reason_is_trimmed_at_a_word_boundary():
     assert len(out) <= 141 and out.endswith("…") and not out[:-1].endswith(" ")
     assert long.startswith(out[:-1])
     assert _short("Short and sweet.") == "Short and sweet."
+
+
+def test_picks_schema_rejects_an_empty_list():
+    import pytest
+    from pydantic import ValidationError
+
+    from calendeal.matcher import Picks
+    with pytest.raises(ValidationError):
+        Picks(picks=[])

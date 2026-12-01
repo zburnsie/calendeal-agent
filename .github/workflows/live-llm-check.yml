@@ -1,0 +1,73 @@
+# Runs the real LLM (DeepSeek) against the agent, using the DEEPSEEK_API repo secret.
+# The key never leaves GitHub: teammates run this from Actions → "Live LLM check" → Run workflow.
+# It does NOT run on every push to main (each run costs a few cents of DeepSeek credit).
+name: Live LLM check
+
+on:
+  workflow_dispatch:
+    inputs:
+      local_search:
+        description: "Also run live local deal search (DuckDuckGo + LLM)"
+        type: boolean
+        default: true
+  push:
+    branches: [olivia/deepseek-live-check]   # only the branch that set this up
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-llm-check
+  cancel-in-progress: false
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CALENDEAL_LLM: deepseek:deepseek-flash
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
+      CALENDEAL_TODAY: "2026-11-22"   # sample deals run the week of Nov 23
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install (CPU-only PyTorch keeps this fast)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Key is set (prints its length, never the value)
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then echo "DEEPSEEK_API secret is missing"; exit 1; fi
+          echo "DEEPSEEK_API_KEY length: ${#DEEPSEEK_API_KEY}"
+
+      - name: Unit tests
+        run: pytest -q
+
+      - name: Live agent check (smoke, chat with Approve/Reject, picks)
+        run: python scripts/live_check.py
+
+      - name: Profile checks with the LLM rerank
+        if: always()
+        run: python scripts/try_profiles.py --llm --retriever embed
+
+      - name: Live local deal search
+        if: always() && (github.event_name == 'push' || inputs.local_search)
+        continue-on-error: true   # DuckDuckGo sometimes rate-limits cloud runners
+        env:
+          CALENDEAL_LOCAL_SEARCH: "1"
+        run: |
+          python -c "
+          from calendeal.sources import local_search
+          deals = local_search.fetch()
+          print(f'{len(deals)} local deal(s)')
+          for d in deals:
+              print(f'- {d.title} @ {d.store} [{d.category}] {d.start}..{d.end} code={d.promo_code or \"-\"}')
+              print(f'  {d.url}')
+          "

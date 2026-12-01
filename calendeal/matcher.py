@@ -149,7 +149,9 @@ class Pick(BaseModel):
 
 
 class Picks(BaseModel):
-    picks: list[Pick]
+    # min_length=1: local models sometimes answer {"picks": []}. Ollama enforces the schema while
+    # generating, and other providers fail validation, which triggers llm.structured's bounded retry.
+    picks: list[Pick] = Field(min_length=1, description="the chosen deals, best first")
 
 
 def rerank_prompt(candidates: list[Deal], profile: UserProfile) -> str:
