@@ -23,6 +23,9 @@ Template:
 **Broken or unsure:** Not yet tested in a real calendar app (only that the feed serves a valid calendar with the right events and the buttons point at the right links). Hosted disks on free tiers may reset, which would reset users' calendars and links.
 
 **Files touched:** `calendeal/feed.py` (new), `calendeal/store.py`, `calendeal/ics.py`, `app/app.py`, `calendeal/main.py`, `calendeal/gcal.py` (deleted), `requirements.txt`, `tests/test_feed.py` (new), `tests/test_calendar.py`, `README.md`, `.env.example`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (night) — Olivia (+ Claude) — branch `olivia/local-search-tuning`
 
 **Did:** Local search: retries, better Provo/student queries, drops results with no stated offer, and **Tavily search** (D21) with the free search as fallback. Counted real deals: 30 (25 Slickdeals + 5 local). 47 tests.
