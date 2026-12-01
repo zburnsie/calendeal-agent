@@ -60,3 +60,28 @@ Odd result: Gwen's example search "gift for my brother" ranks "Burrito bowl BOGO
 - **Keyword categories misfire:** a LEGO pizza set was tagged `food`, a DeWalt impact driver `electronics`, fuel stabilizer `shopping` (should be `car`), Frndly TV `electronics` (should be `entertainment`).
 - No promo codes were found in these 25 deals.
 - The snapshot mixes the made-up `sample` deals in with the real ones. Leave `sample` out of the real demo snapshot.
+
+### 2026-12-01: local model run (Olivia + Claude), base commit `408dc66`, Ollama `qwen2.5:7b` on an M5 / 24 GB
+
+| Check | Result |
+|---|---|
+| Smoke test (plain reply, structured output, one tool call) | all OK |
+| `try_profiles.py --llm` (TF-IDF) | all PASS · ~100 s for 3 users |
+| `try_profiles.py --llm --retriever embed` | all PASS · ~110 s |
+| Chat agent, scripted conversation in approve mode, 5 live runs | best deals → `weekly_picks`; detergent → `search_deals`; "add the pizza deal" → paused → **Approve added it**; "add the coffee deal" → paused → **Reject left it off**; my calendar → correct |
+| Same flow in the app (phone width) | Approve / No thanks buttons appear and work; "why you" lines on cards |
+| `CALENDEAL_LOCAL_SEARCH=1 … snapshot` (first live run) | 64 deals = 34 sample + 25 Slickdeals + **5 local**; 4 of 11 searches returned no results |
+
+**Bugs found and fixed (all with tests, 40 passing):**
+1. Qwen sometimes returns a completely empty message (no text, no tool call). The app showed a blank reply and the empty turn poisoned the next one. Now: up to 2 retries with a nudge, then a friendly fallback line (`agent.py`, `EMPTY_RETRIES`).
+2. After approving an add, the agent sometimes said "there was an issue adding the deal" even though it was added (5/5 runs after a first fix attempt). Cause: the model calls `add_to_calendar` and `my_calendar` in the same step; in approve mode `my_calendar` runs *before* approval and reports the old calendar. Now `my_calendar` steps aside when an add is in the same step, and `add_to_calendar` reports the calendar after the add. 5/5 correct after the fix.
+3. "Why you" reasons were cut mid-word at 120 characters. Now one sentence under 20 words, trimmed at a word boundary.
+4. A rerank that returns no usable picks fell back silently (no reasons, original order). Now it prints a warning. Seen once in the app, not reproduced in 12 later runs.
+
+**Local search, what came back** (all dated "this week" by default; no promo codes):
+- ✅ Cinemark Discount Tuesdays (real deal)
+- ✅ Megaplex $5 MegaReelDeals (real deal, Utah chain)
+- ❌ Jiffy Lube Provo location page, J&C Liquidator home page, JCPenney Provo store page (store pages, not deals)
+- Food, car wash and haircut searches returned nothing.
+
+**Reason quality (Qwen):** short and personal after the prompt fix ("Save on pizza nights with roommates.", "Half-price coffee after 2pm."). Occasional typos from the 7B model ("Burrata bowls", "BGO").

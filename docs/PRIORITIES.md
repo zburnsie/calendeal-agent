@@ -11,11 +11,11 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 |---|---|---|---|
 | 1.1 | Problem statement written, with real cited stats | 🟡 | `docs/PRODUCT_SPEC.md`. Stats need sources. |
 | 1.2 | Deal ingestion from **APIs / RSS** (Slickdeals feed first) | 🟡 | `calendeal/sources/slickdeals.py` |
-| 1.3 | **Local deals for Provo/Utah** via agent web search, limited by location/radius | 🟡 | `sources/local_search.py` built + tested offline; needs a live run with a DeepSeek key |
+| 1.3 | **Local deals for Provo/Utah** via agent web search, limited by location/radius | 🟡 | `sources/local_search.py` ran live 12-01 (Qwen): 5 deals, 2 real. Needs tuning (store pages counted as deals, food searches empty, no dates) + radius filter |
 | 1.4 | One-week **snapshot** ("mega scrape") saved to `data/snapshots/` | 🟡 | `python -m calendeal.main snapshot` |
 | 1.5 | **Middleware**: drop expired deals + check every link with **VirusTotal**, run once per snapshot, within free API limits | 🟡 | `calendeal/middleware.py` |
-| 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | 🟡 | `calendeal/matcher.py`; embed path needs a local run |
-| 1.7 | **RAG chat agent** (single agent) that answers from the deal store and can add to the calendar | 🟡 | `calendeal/agent.py`; tested with a scripted model, needs a live DeepSeek run |
+| 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | ✅ | `calendeal/matcher.py`; embed + LLM rerank pass every `try_profiles` check (12-01) |
+| 1.7 | **RAG chat agent** (single agent) that answers from the deal store and can add to the calendar | ✅ local | `calendeal/agent.py`; works live on local Qwen incl. Approve/Reject (12-01). One DeepSeek run still to do before the demo |
 | 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | ✅ | `ics.py` + per-user `store.py`; download in the app. Hosted subscribe URL = later |
 | 1.9 | **Intake**: category checkboxes + free-text notes → `UserProfile` | ✅ | App "Start" tab |
 | 1.10 | **Web app, mobile-friendly**: intake, deal list, calendar link, chat | ✅ v1 | `app/app.py` (Gradio). Polish welcome |

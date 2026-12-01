@@ -22,8 +22,11 @@ Decisions from the kickoff meeting (Nov 2026), plus anything decided later. Newe
 | D16 | Web app in **Gradio** for v1 | Everyone used it in Lab 2; mobile layout via CSS | v1 build |
 | D17 | Local search uses **DuckDuckGo via `ddgs`** (free, no key) + LLM extraction from snippets only; a deal is dropped unless its URL was in the search results | DeepSeek has no built-in web search; snippets aren't scraping; the URL rule blocks invented deals | v1 build |
 | D18 | The app and agent work **without any API key** (retrieval order, search-only chat) | Demos never break on a missing key or quota | v1 build |
+| D19 | **Develop on a local model** (Ollama `qwen2.5:7b`, `CALENDEAL_LLM=ollama:qwen2.5:7b`) until we deploy; DeepSeek stays the production model. Do one DeepSeek run before the demo | No shared API key until there's a hosted app to keep it in as a secret; local is free. A 7B model is weaker at tool calling, so passing locally doesn't prove DeepSeek works | Dec 1 (Olivia) |
 
 ## Open questions
+
+- **Where to host?** As built, the app doesn't fit Vercel: Vercel Python functions max out at 500 MB unzipped (our installed deps are ~1.9 GB, PyTorch alone 631 MB) and Gradio isn't a documented framework there. Options: Hugging Face Spaces (built for Gradio, key as a secret; creating a Gradio Space needs a PRO account; free tier sleeps when idle), or Vercel for a rewritten JS front end + the Python agent hosted elsewhere. Team decision.
 
 - Is reading the Slickdeals RSS feed once a week OK with the professor, given its robots.txt disallows automated fetching of that path? (See `DATA_SOURCES.md`.)
 - Which local deal sources are actually reachable and allowed? (Facebook groups are mostly behind a login.)
