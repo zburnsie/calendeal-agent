@@ -52,7 +52,7 @@ def test_links_for_apple_google_and_public_flag(monkeypatch):
     assert lk["url"] == f"https://calendeal.hf.space/feed/{tok}.ics"
     assert lk["apple"] == f"webcal://calendeal.hf.space/feed/{tok}.ics"
     assert lk["google"].startswith("https://calendar.google.com/calendar/r?cid=")
-    assert unquote(lk["google"].split("cid=", 1)[1]) == lk["apple"]
+    assert unquote(lk["google"].split("cid=", 1)[1]) == lk["url"]
     assert lk["public"] and not feed.links("Emma", "http://127.0.0.1:7860")["public"]
 
 
@@ -61,3 +61,9 @@ def test_public_base_prefers_env_then_proxy_headers(monkeypatch):
     assert feed.public_base(None).startswith("http://127.0.0.1")
     monkeypatch.setenv("CALENDEAL_PUBLIC_URL", "https://calendeal.example/")
     assert feed.public_base({"Host": "x.hf.space"}) == "https://calendeal.example"
+
+
+def test_feed_answers_head_requests():
+    store.save_profile(UserProfile(name="Emma"))
+    r = client().head(f"/feed/{store.feed_token('Emma')}.ics")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")

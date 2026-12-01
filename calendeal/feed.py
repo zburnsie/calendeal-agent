@@ -7,7 +7,7 @@ CalenDeal calendar at
 
 and the Calendar tab shows one-tap links to subscribe:
   - Apple Calendar (iPhone, Mac): the webcal:// version of the URL opens "Subscribe to calendar".
-  - Google Calendar: calendar.google.com/calendar/r?cid=<webcal url> opens "Add calendar".
+  - Google Calendar: calendar.google.com/calendar/r?cid=<https url> opens "Add calendar".
 
 The feed is rebuilt from the user's calendar on every request, so whatever the agent adds or removes
 shows up the next time their calendar app refreshes (Apple: we ask for hourly; Google decides itself,
@@ -49,7 +49,9 @@ def links(user: str, base: str) -> dict:
     return {
         "url": https_url,
         "apple": webcal,
-        "google": "https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe=""),
+        # Google fetches the feed from its own servers, so this only works for a public URL (not localhost).
+        # Give it the plain http(s) URL rather than webcal://, so it doesn't have to guess the scheme.
+        "google": "https://calendar.google.com/calendar/r?cid=" + quote(https_url, safe=""),
         "public": not any(h in base for h in ("127.0.0.1", "localhost", "0.0.0.0")),
     }
 
@@ -57,7 +59,8 @@ def links(user: str, base: str) -> dict:
 def add_routes(app: FastAPI) -> FastAPI:
     """Add GET /feed/<token>.ics. Call before mounting Gradio at "/" (that mount catches everything else)."""
 
-    @app.get(FEED_PATH, include_in_schema=False)
+    # HEAD too: some calendar services and link checkers ask for headers before fetching
+    @app.api_route(FEED_PATH, methods=["GET", "HEAD"], include_in_schema=False)
     def calendar_feed(token: str) -> Response:
         user = store.user_for_token(token)
         if user is None:

@@ -62,6 +62,7 @@ CSS = """
 .sub .subbtn {display: block; text-align: center; padding: 10px; margin: 6px 0; border-radius: 10px;
               background: var(--button-primary-background-fill); color: var(--button-primary-text-color) !important;
               text-decoration: none; font-weight: 600;}
+.sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
 /* keep all 4 tabs on one row at phone width */
@@ -231,12 +232,17 @@ def subscribe_box(session: dict) -> str:
     local_note = "" if lk["public"] else (
         '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
         "computer can subscribe now; Google Calendar needs the app online (e.g. Hugging Face) first.</p>")
+    google_btn = (
+        f'<a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Add to Google Calendar</a>'
+        if lk["public"] else
+        '<span class="subbtn off" title="Google fetches the calendar from its own servers, which can\'t reach this computer">'
+        "Add to Google Calendar (works once the app is online)</span>")
     return (
         '<div class="sub"><b>Get these deals on your phone\'s calendar</b>'
         '<p class="meta">Subscribe once. After that, whatever you or the agent add or remove shows up on its own '
         "(Apple checks about hourly; Google can take a few hours).</p>"
         f'<a class="subbtn" href="{e(lk["apple"])}">Subscribe in Apple Calendar</a>'
-        f'<a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Add to Google Calendar</a>'
+        f"{google_btn}"
         f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
         '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
         f"{local_note}</div>"
