@@ -23,6 +23,7 @@ Decisions from the kickoff meeting (Nov 2026), plus anything decided later. Newe
 | D17 | Local search uses **DuckDuckGo via `ddgs`** (free, no key) + LLM extraction from snippets only; a deal is dropped unless its URL was in the search results | DeepSeek has no built-in web search; snippets aren't scraping; the URL rule blocks invented deals | v1 build |
 | D18 | The app and agent work **without any API key** (retrieval order, search-only chat) | Demos never break on a missing key or quota | v1 build |
 | D19 | **Develop on a local model** (Ollama `qwen2.5:7b`, `CALENDEAL_LLM=ollama:qwen2.5:7b`) until we deploy; DeepSeek stays the production model. Do one DeepSeek run before the demo | No shared API key until there's a hosted app to keep it in as a secret; local is free. A 7B model is weaker at tool calling, so passing locally doesn't prove DeepSeek works | Dec 1 (Olivia) |
+| D21 | Local search uses the **Tavily search API** when `TAVILY_API_KEY` is set; free `ddgs` search stays as the fallback (updates D17) | The free search failed about half the time and found ~5 deals per run. Tavily is an official API built for agents (not scraping), free tier 1,000 searches/month, free for students. A full local-search run is ~13 searches; a chat "look for X" is ~1 + the profile's category queries | Dec 1 (Olivia) |
 
 ## Open questions
 
