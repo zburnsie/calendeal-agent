@@ -14,6 +14,14 @@ Template:
 
 ---
 
+## 2026-12-01 — Zach (+ Claude) — branch `zach/dealnews-in-app`
+**Did:** The app's live-source fallback (used when there's no snapshot) now includes `dealnews` too; it was still `sample,slickdeals,local_search`. Same default in `.env.example`.
+**Left / next:** Take a fresh snapshot so the app uses one: `python -m calendeal.main snapshot` (runs every source, DealNews included).
+**Broken or unsure:** Nothing new.
+**Files touched:** `app/app.py`, `.env.example`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 — Zach (+ Claude) — branch `zach/dealnews-source`
 
 **Did:** New source `calendeal/sources/dealnews.py`: DealNews' per-category RSS feeds (clothing, electronics, computers, home, beauty, gaming, movies/books, car, sports, school). Unlike Slickdeals' RSS, each item has a **real expiry date** (converted to Utah time), the **retailer** as a field, a fine-grained **product type** ("shoes", "coats") that brand-loyal matching can use, and **promo codes** (stacked codes kept together: `CYBER + EXTRA20`). Sets `brand` when the deal is on the brand's own store. Checked `robots.txt` (feeds allowed, 2-second delay, which `fetch()` follows). Tried the parser on a real clothing feed copied from a browser: 47 deals, 22 with real end dates, 23 with codes, 40 with a product type, and the matcher ranked Under Armour running shoes/hoodies first for a matching profile. 62 tests.
