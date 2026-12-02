@@ -367,9 +367,19 @@ def monitoring_view(session: dict):
     for result in results:
         goal = result["goal"]
         status = "Watching" if goal.get("active", True) else "Stopped"
-        matches = [Deal.from_dict(row["deal"]) for row in goal.get("matches", [])]
+        goal_end = date.fromisoformat(goal["expires_on"])
+        as_of = today() or date.today()
+        matches = []
+        for row in goal.get("matches", []):
+            deal = Deal.from_dict(row["deal"])
+            if row.get("qualified") is True and deal.end >= as_of and deal.start <= goal_end:
+                matches.append(deal)
+        matches = matches[:monitoring.MAX_MATCHES_PER_GOAL]
         all_matches.extend(matches)
-        cards_html = cards(matches, "No matching deals yet. CalenDeal will show matches here after a deal check.")
+        has_pending_review = any("qualified" not in row for row in goal.get("matches", []))
+        empty_note = ("Older findings are waiting for the next relevance review." if has_pending_review else
+                      "No confirmed matches yet. CalenDeal will show direct fits here after a deal check.")
+        cards_html = cards(matches, empty_note)
         sections.append(
             f'<section class="goal"><h3>{html.escape(goal["query"])}</h3>'
             f'<p class="meta">{status} Â· through {html.escape(goal["expires_on"])} Â· '

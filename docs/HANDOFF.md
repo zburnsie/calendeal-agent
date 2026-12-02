@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring-relevance`
+
+**Did:** Tightened noisy goal matches. Retrieval now considers at most 12 candidates; a goal-specific relevance pass keeps at most 3 direct matches per check and 8 currently active matches per goal. Existing legacy results are hidden until re-screened; the scheduled agent requalifies them and keeps only the best direct fits. With no LLM, matching falls back to strict goal-term overlap. The Monitoring tab now hides unqualified and expired results.
+
+**Left / next:** Add/run focused tests for candidate qualification, old-history screening, and the result caps; then merge and re-run the production monitoring workflow.
+
+**Broken or unsure:** No tests were added or run in this session. The relevance quality depends on the LLM's structured output when agentic mode is enabled. Existing old records are not deleted; rejected ones are retained with `qualified: false` and hidden from the UI.
+
+**Files touched:** `app/app.py`, `calendeal/monitoring.py`, `docs/ARCHITECTURE.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring`
 
 **Did:** Added time-bounded deal goals. Users can create them from the Monitoring tab or ask the chat agent to watch for a query, list/stop goals, and see snapshot matches. Goals and match history persist through the existing local-file/Postgres store. Matches can be explicitly added to the calendar through the existing VirusTotal gate. Added `python -m calendeal.main monitor` and a daily GitHub Actions workflow. The workflow fetches RSS deals, then runs a constrained LLM agent per active goal; if the snapshot has no clear fit, it can call one focused web search (Tavily when configured), at most once per goal every three days. That agent has no calendar-write or messaging tools.

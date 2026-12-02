@@ -59,7 +59,9 @@ The app checks goals when a user loads their profile. The **Deal goal monitoring
 workflow fetches RSS deals daily and runs a constrained LLM agent for each active goal. The agent
 reviews semantic candidates and can call a one-query targeted local search when none clearly fit;
 that search is limited to once per goal every three days. The agent has no calendar-write or messaging
-tools. The workflow needs the Render **external** `DATABASE_URL` plus `DEEPSEEK_API` and
+tools. Retrieval is capped at 12 candidates; a goal-specific relevance pass keeps at most three direct
+fits per check and eight currently active matches per goal. Legacy unreviewed matches are hidden
+until re-screened. The workflow needs the Render **external** `DATABASE_URL` plus `DEEPSEEK_API` and
 `TAVILY_API_KEY` as GitHub secrets. Matches are shown the next time the user opens the Monitoring
 tab; this version does not send push, email, or SMS alerts. Run a local check with
 `python -m calendeal.main monitor --snapshot latest`; add `--agentic` to enable targeted search.
