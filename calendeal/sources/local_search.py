@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from calendeal import llm
 from calendeal.models import CATEGORIES, Deal
+from calendeal.tracing import step
 
 LOCATION = os.getenv("CALENDEAL_LOCATION", "Provo, UT")
 RESULTS_PER_QUERY = 8
@@ -113,6 +114,7 @@ def tavily_search(query: str, max_results: int = RESULTS_PER_QUERY) -> list[dict
     ]
 
 
+@step("web search", run_type="tool")
 def web_search(query: str, max_results: int = RESULTS_PER_QUERY, tries: int = SEARCH_TRIES) -> list[dict]:
     """Tavily if TAVILY_API_KEY is set (falls back to free search if it fails), else free DuckDuckGo search."""
     if search_backend() == "tavily":
@@ -165,6 +167,7 @@ def too_old(r: dict, today: date) -> bool:
     return posted is not None and (today - posted).days > MAX_POST_AGE_DAYS
 
 
+@step("local search: extract deals")
 def extract(results: list[dict], category: str, location: str, today: date, model=None) -> list[Deal]:
     """Turn search snippets into Deals with the LLM. Drops old posts and anything whose URL wasn't in the results."""
     results = [r for r in results if not too_old(r, today)]
@@ -215,6 +218,7 @@ def extract(results: list[dict], category: str, location: str, today: date, mode
     return deals
 
 
+@step("local search")
 def search(
     categories: list[str] | None = None,
     location: str = LOCATION,

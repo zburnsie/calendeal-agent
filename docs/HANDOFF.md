@@ -14,6 +14,30 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
+
+**Did:** (1) **VirusTotal now runs right before a deal is added** to a calendar (D23): `middleware.check_before_add()` in the agent's `add_to_calendar`, the app's Add button, and auto-add. Flagged links are blocked with a message; unknown links are added as "not yet safety-checked". `add_to_calendar` also refuses ended deals given by id (it didn't before). (2) **`scripts/guardrail_check.py`**: 10 attacks on the real LLM (Reject/Approve, weekly limit, "buy it", "text my roommate", prompt injection in a deal, live VirusTotal block, flagged link, ended deal, invented local deals), each a scored LangSmith trace tagged `guardrail-check`. **10/10 held** on DeepSeek; details in `EVALUATION.md`. Tests can't reach VirusTotal or LangSmith (`tests/conftest.py`). 96 tests.
+
+**Left / next:** Put `VIRUSTOTAL_API_KEY` in Render's environment (and as a GitHub secret if the Live LLM check should run it). Screenshot 2–3 guardrail traces for the slides. Optional: show a "link checked ✓" badge in the app.
+
+**Broken or unsure:** The app shows nothing when a link checks out clean (only when one is blocked); the proof is in the traces. `data/link_cache.json` isn't git-ignored; don't commit test lookups.
+
+**Files touched:** `calendeal/middleware.py`, `calendeal/agent.py`, `calendeal/tracing.py`, `app/app.py`, `scripts/guardrail_check.py` (new), `tests/test_link_gate.py` (new), `tests/conftest.py`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md`, `docs/EVALUATION.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
+## 2026-12-01 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
+
+**Did:** LangSmith tracing that shows the whole pipeline. `calendeal/tracing.py` adds named steps (`weekly picks`, `semantic search`, `filter deals`, `rerank with LLM`, `fetch: <source>`, `local search`, `VirusTotal link check`, `chat turn`, `approve / reject`) with summarized inputs (deal counts + titles, no profile notes). The agent run is named `CalenDeal agent` with `thread_id`/`hitl_mode`/`llm` metadata; structured calls are named `LLM: <Schema>`. Tests force tracing off (`tests/conftest.py`). Live check on DeepSeek with tracing: 13/13; numbers in `EVALUATION.md`. 79 tests.
+
+**Left / next:** Tier 1.12 comparison runs (TF-IDF vs. embed vs. + rerank vs. local Qwen) as a LangSmith dataset/experiments. To see traces yourself, add your own LangSmith key to `.env` (`EVALUATION.md` → "Tracing with LangSmith"). Optional: add a `LANGSMITH_API_KEY` secret to the Live LLM check workflow and Render.
+
+**Broken or unsure:** Nothing known. Traces include full prompts (profile details), so trace demo profiles only (`GUARDRAILS.md`).
+
+**Files touched:** `calendeal/tracing.py` (new), `calendeal/agent.py`, `calendeal/llm.py`, `calendeal/matcher.py`, `calendeal/middleware.py`, `calendeal/sources/__init__.py`, `calendeal/sources/local_search.py`, `tests/conftest.py` (new), `tests/test_tracing.py` (new), `tests/fakes.py`, `docs/EVALUATION.md`, `docs/GUARDRAILS.md`, `docs/ARCHITECTURE.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (night) — Zach (+ Claude) — branch `zach/ux-loading-subscribe`
 **Did:** UX fixes from testing the live site. (1) Buttons show they're working: "Save & find my deals", "Add selected to my calendar" and "Refresh picks" change to "Finding your deals…" / "Adding…" / "Refreshing picks…" with a spinner and can't be double-clicked; they reset even if the action errors. (2) "Add" no longer re-runs the whole search (it was matching + LLM-reranking again just to redraw the list, which made it feel broken); new `week_view()` redraws from the session's picks. (3) Subscribe up front: a "1 · Connect your phone calendar first" card (Apple + Google) at the top of This week after Save & find, and the "Added" message now says the deals reach the phone once subscribed. (4) Status line is user-facing now ("353 deals · updated Dec 1", plus "search-only mode" only if the AI key is missing); the source + model line moved to the server log (`[calendeal] …`). 4 new tests in `tests/test_ui.py`.
 **Left / next:** Chat replies still show internal deal ids like `[5d5f1fd3…]` (from the agent prompt, not the UI); whoever owns the agent could hide them.

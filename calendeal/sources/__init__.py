@@ -5,6 +5,7 @@ Prefer an API or RSS feed over scraping (docs/DATA_SOURCES.md).
 """
 from calendeal.models import Deal
 from calendeal.sources import dealnews, local_search, sample, slickdeals
+from calendeal.tracing import step
 
 SOURCES = {
     "sample": sample,             # hand-entered deals (data/sample_deals.json), always works offline
@@ -14,13 +15,14 @@ SOURCES = {
 }
 
 
+@step("fetch all sources")
 def fetch_all(names: list[str] | None = None) -> list[Deal]:
     deals: list[Deal] = []
     for name, src in SOURCES.items():
         if names and name not in names:
             continue
         try:
-            found = src.fetch()
+            found = step(f"fetch: {name}")(src.fetch)()
             for d in found:
                 d.source = d.source or name
             deals.extend(found)

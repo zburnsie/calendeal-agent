@@ -39,5 +39,6 @@ class StubStructured:
     def with_structured_output(self, schema, **kw):
         return self
 
-    def invoke(self, prompt):
+    def invoke(self, prompt, config=None):  # config: same signature as a real LangChain runnable
+        self.config = config
         return self.result

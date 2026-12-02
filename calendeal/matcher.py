@@ -19,9 +19,11 @@ from pydantic import BaseModel, Field
 from calendeal import llm
 from calendeal.middleware import clean
 from calendeal.models import Deal, UserProfile
+from calendeal.tracing import step
 
 # ---------- 1. hard filters ----------
 
+@step("filter deals")
 def hard_filter(deals: list[Deal], profile: UserProfile, today: date | None = None) -> list[Deal]:
     deals = clean(deals, today)
     if profile.categories:
@@ -61,6 +63,7 @@ def _embed_available() -> bool:
         return False
 
 
+@step("semantic search (profile)")
 def retrieve(
     deals: list[Deal],
     profile: UserProfile,
@@ -92,6 +95,7 @@ def retrieve(
     return [d for d in ranked if d.score > 0][:top_n]
 
 
+@step("semantic search (question)")
 def search(
     deals: list[Deal],
     profile: UserProfile,
@@ -160,6 +164,7 @@ def _short(text: str, limit: int = 140) -> str:
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
+@step("rerank with LLM")
 def rerank_with_llm(candidates: list[Deal], profile: UserProfile, use_llm: bool = True, model=None) -> list[Deal]:
     """LLM picks the final set and writes a 'why you' line. Falls back to retrieval order with no model."""
     if not use_llm or not candidates:
@@ -179,6 +184,7 @@ def rerank_with_llm(candidates: list[Deal], profile: UserProfile, use_llm: bool 
     return chosen[: profile.max_deals_per_week] or candidates[: profile.max_deals_per_week]
 
 
+@step("weekly picks")
 def match(
     deals: list[Deal],
     profile: UserProfile,

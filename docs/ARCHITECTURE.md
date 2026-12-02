@@ -78,4 +78,4 @@ Each event is all-day across the deal window, has a reminder before it starts, a
 - Agent and HITL: `langchain` `create_agent` + `HumanInTheLoopMiddleware` (middleware lab)
 - Web UI: Gradio Blocks, mobile layout (Lab 2)
 - Local search: `ddgs` (DuckDuckGo, free, no key)
-- Tracing / evals: LangSmith (optional, scores well on the matrix's "feedback loop" row)
+- Tracing / evals: LangSmith (optional; on with `LANGSMITH_TRACING=true`). `calendeal/tracing.py` labels the non-LangChain steps so each trace shows the whole pipeline; see `EVALUATION.md` → "Tracing with LangSmith"

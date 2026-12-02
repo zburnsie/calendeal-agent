@@ -65,7 +65,8 @@ def structured(schema: type[T], prompt: str, model=None, max_retries: int = MAX_
     last_error = None
     for _ in range(max_retries):
         try:
-            return llm.invoke(prompt)
+            # run_name labels the call in LangSmith traces (e.g. "LLM: Picks"); no effect when tracing is off.
+            return llm.invoke(prompt, config={"run_name": f"LLM: {schema.__name__}"})
         except Exception as e:  # Pydantic ValidationError or a provider-side parse error
             last_error = e
     print(f"[warn] structured output failed after {max_retries} tries: {last_error}")
