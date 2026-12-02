@@ -31,7 +31,7 @@ FEED_PATH = "/feed/{token}.ics"
 
 def public_base(headers: dict | None = None) -> str:
     """The app's public URL: CALENDEAL_PUBLIC_URL if set, else worked out from the request, else localhost."""
-    env = os.getenv("CALENDEAL_PUBLIC_URL", "").strip()
+    env = (os.getenv("CALENDEAL_PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip()  # Render sets the latter
     if env:
         return env.rstrip("/")
     headers = {k.lower(): v for k, v in (headers or {}).items()}

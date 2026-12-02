@@ -1,21 +1,30 @@
-"""Per-user state on disk: profile, the deals on their CalenDeal calendar, and deals they dismissed.
+"""Per-user state: profile, the deals on their CalenDeal calendar, deals they dismissed, subscribe link.
 
-    data/users/<user>/profile.json
-    data/users/<user>/calendar.json     deals currently on their calendar
-    data/users/<user>/dismissed.json    deal ids they swiped away (never suggest again)
-    data/users/<user>/calendeal.ics     regenerated on every change
-    data/users/<user>/feed_token        secret for their calendar subscribe link (calendeal/feed.py)
+Each user has a few small named records:
 
-Because the calendar file is rebuilt from calendar.json, removing a deal here removes it from the
-calendar too (for imports: re-import; for a hosted .ics URL: subscribers update automatically).
-data/users/ is git-ignored: it's per-person.
+    profile.json     their intake answers
+    calendar.json    deals currently on their calendar
+    dismissed.json   deal ids they removed (never suggest again)
+    feed_token       secret for their calendar subscribe link (calendeal/feed.py)
+
+Where they live:
+  - On your computer (default): files under data/users/<user>/ (git-ignored).
+  - On a server (DATABASE_URL set, e.g. Render's free Postgres): one table, `calendeal_user_data`,
+    so profiles, calendars and subscribe links survive restarts. Free servers wipe their disk
+    when they restart or go to sleep, which would otherwise break everyone's subscribe link.
+    `sqlite:///path/to.db` also works (tests use it).
+
+The .ics file for the one-time download is always regenerated locally from calendar.json, so
+removing a deal removes it from the calendar too (subscribers update automatically).
 """
 from __future__ import annotations
 
 import hmac
 import json
+import os
 import re
 import secrets
+import threading
 from dataclasses import asdict
 from pathlib import Path
 
@@ -24,6 +33,7 @@ from calendeal.models import Deal, UserProfile
 
 ROOT = Path(__file__).resolve().parents[1]
 USERS = ROOT / "data" / "users"
+TABLE = "calendeal_user_data"
 
 
 def slug(name: str) -> str:
@@ -31,54 +41,150 @@ def slug(name: str) -> str:
 
 
 def user_dir(user: str) -> Path:
+    """Local folder for this user (data files without a database; the .ics download either way)."""
     d = USERS / slug(user)
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def _read(path: Path, default):
+# ---------- where records live: files, or a database when DATABASE_URL is set ----------
+
+class _SQL:
+    """A tiny key-value table in Postgres (psycopg) or SQLite. One connection, re-opened if it drops."""
+
+    def __init__(self, url: str):
+        self.url = url
+        self.sqlite = url.startswith("sqlite:")
+        self.ph = "?" if self.sqlite else "%s"
+        self.lock = threading.Lock()
+        self.conn = None
+
+    def _connect(self):
+        if self.sqlite:
+            import sqlite3
+
+            conn = sqlite3.connect(self.url.split("sqlite:///", 1)[1], check_same_thread=False, isolation_level=None)
+        else:
+            import psycopg
+
+            conn = psycopg.connect(self.url, autocommit=True)
+        conn.execute(
+            f"CREATE TABLE IF NOT EXISTS {TABLE} (user_slug TEXT NOT NULL, name TEXT NOT NULL, "
+            "body TEXT NOT NULL, PRIMARY KEY (user_slug, name))"
+        )
+        return conn
+
+    def run(self, sql: str, params: tuple = (), fetch: bool = False):
+        sql = sql.replace("?", self.ph)
+        with self.lock:
+            for attempt in range(2):
+                try:
+                    if self.conn is None:
+                        self.conn = self._connect()
+                    cur = self.conn.execute(sql, params)
+                    if not fetch:
+                        return None
+                    # some Postgres setups (SQL_ASCII encoding) hand text back as bytes
+                    return [tuple(v.decode() if isinstance(v, bytes) else v for v in row) for row in cur.fetchall()]
+                except Exception:
+                    self.conn = None  # dropped connection (free databases close idle ones): reconnect once
+                    if attempt:
+                        raise
+
+    def get(self, user: str, name: str) -> str | None:
+        rows = self.run(f"SELECT body FROM {TABLE} WHERE user_slug = ? AND name = ?", (user, name), fetch=True)
+        return rows[0][0] if rows else None
+
+    def put(self, user: str, name: str, body: str) -> None:
+        self.run(
+            f"INSERT INTO {TABLE} (user_slug, name, body) VALUES (?, ?, ?) "
+            "ON CONFLICT (user_slug, name) DO UPDATE SET body = excluded.body",
+            (user, name, body),
+        )
+
+    def all(self, name: str) -> list[tuple[str, str]]:
+        return [tuple(r) for r in self.run(
+            f"SELECT user_slug, body FROM {TABLE} WHERE name = ? ORDER BY user_slug", (name,), fetch=True)]
+
+
+_db: _SQL | None = None
+_db_url: str | None = None
+
+
+def _backend() -> _SQL | None:
+    """The database if DATABASE_URL is set, else None (files)."""
+    global _db, _db_url
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        return None
+    if _db is None or url != _db_url:
+        _db, _db_url = _SQL(url), url
+    return _db
+
+
+def _get(user: str, name: str) -> str | None:
+    db = _backend()
+    if db:
+        return db.get(slug(user), name)
+    path = USERS / slug(user) / name
+    return path.read_text() if path.exists() else None
+
+
+def _put(user: str, name: str, body: str) -> None:
+    db = _backend()
+    if db:
+        db.put(slug(user), name, body)
+    else:
+        (user_dir(user) / name).write_text(body)
+
+
+def _all(name: str) -> list[tuple[str, str]]:
+    """(user, body) for every user that has this record."""
+    db = _backend()
+    if db:
+        return db.all(name)
+    if not USERS.exists():
+        return []
+    return sorted((p.parent.name, p.read_text()) for p in USERS.glob(f"*/{name}"))
+
+
+def _read_json(user: str, name: str, default):
+    raw = _get(user, name)
     try:
-        return json.loads(path.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
+        return json.loads(raw) if raw else default
+    except json.JSONDecodeError:
         return default
 
 
 # ---------- profile ----------
 
-def save_profile(profile: UserProfile) -> Path:
-    path = user_dir(profile.name) / "profile.json"
-    path.write_text(json.dumps(asdict(profile), indent=1))
-    return path
+def save_profile(profile: UserProfile) -> None:
+    _put(profile.name, "profile.json", json.dumps(asdict(profile), indent=1))
 
 
 def load_profile(user: str) -> UserProfile | None:
-    data = _read(USERS / slug(user) / "profile.json", None)
+    data = _read_json(user, "profile.json", None)
     return UserProfile(**data) if data else None
 
 
 def list_users() -> list[str]:
-    if not USERS.exists():
-        return []
-    return sorted(p.parent.name for p in USERS.glob("*/profile.json"))
+    return [u for u, _ in _all("profile.json")]
 
 
 # ---------- calendar ----------
 
 def calendar(user: str) -> list[Deal]:
-    return [Deal.from_dict(d) for d in _read(user_dir(user) / "calendar.json", [])]
+    return [Deal.from_dict(d) for d in _read_json(user, "calendar.json", [])]
 
 
 def _save_calendar(user: str, deals: list[Deal]) -> Path:
-    d = user_dir(user)
-    (d / "calendar.json").write_text(json.dumps([x.to_dict() | {"reason": x.reason} for x in deals], indent=1))
-    return write_ics(sorted(deals, key=lambda x: x.start), d / "calendeal.ics")
+    _put(user, "calendar.json", json.dumps([x.to_dict() | {"reason": x.reason} for x in deals], indent=1))
+    return write_ics(sorted(deals, key=lambda x: x.start), user_dir(user) / "calendeal.ics")
 
 
 def ics_path(user: str) -> Path:
-    path = user_dir(user) / "calendeal.ics"
-    if not path.exists():
-        _save_calendar(user, calendar(user))
-    return path
+    """A local .ics file of the user's calendar (for the one-time download), rebuilt from the records."""
+    return write_ics(sorted(calendar(user), key=lambda x: x.start), user_dir(user) / "calendeal.ics")
 
 
 def add(user: str, deals: list[Deal], limit: int | None = None) -> list[Deal]:
@@ -103,8 +209,7 @@ def remove(user: str, deal_id: str, dismiss: bool = True) -> bool:
     current = calendar(user)
     keep = [d for d in current if d.deal_id != deal_id]
     if dismiss:
-        ids = dismissed(user) | {deal_id}
-        (user_dir(user) / "dismissed.json").write_text(json.dumps(sorted(ids)))
+        _put(user, "dismissed.json", json.dumps(sorted(dismissed(user) | {deal_id})))
     _save_calendar(user, keep)
     return len(keep) != len(current)
 
@@ -114,26 +219,26 @@ def clear(user: str) -> None:
 
 
 def dismissed(user: str) -> set[str]:
-    return set(_read(user_dir(user) / "dismissed.json", []))
+    return set(_read_json(user, "dismissed.json", []))
 
 
 # ---------- subscribe link ----------
 
 def feed_token(user: str) -> str:
     """The secret in this user's calendar subscribe URL. Created on first use, then stable."""
-    path = user_dir(user) / "feed_token"
-    if path.exists() and path.read_text().strip():
-        return path.read_text().strip()
+    token = (_get(user, "feed_token") or "").strip()
+    if token:
+        return token
     token = secrets.token_urlsafe(18)
-    path.write_text(token)
+    _put(user, "feed_token", token)
     return token
 
 
 def user_for_token(token: str) -> str | None:
     """Which user a subscribe token belongs to (None if it's unknown)."""
-    if not token or not USERS.exists():
+    if not token:
         return None
-    for path in USERS.glob("*/feed_token"):
-        if hmac.compare_digest(path.read_text().strip(), token):
-            return path.parent.name
+    for user, saved in _all("feed_token"):
+        if hmac.compare_digest(saved.strip(), token):
+            return user
     return None

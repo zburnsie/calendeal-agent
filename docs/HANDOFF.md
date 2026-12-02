@@ -14,6 +14,33 @@ Template:
 
 ---
 
+## 2026-12-01 (late night) — Olivia (+ Claude) — branch `olivia/render-chroma`
+
+**Did:** Ready to deploy on **Render's free plan** (D22): `render.yaml` + step-by-step `docs/DEPLOY.md`. To fit Render's 512 MB: the semantic search now uses a **persistent Chroma deal index** (`calendeal/vectorstore.py`) on Chroma's built-in all-MiniLM-L6-v2 (ONNX, **no PyTorch**; identical scores), embedding a few deals at a time, built during Render's build step. Peak memory went from ~677–826 MB to ~460 MB (Mac) / ~495 MB (Linux, before the build-step change). User data (profiles, calendars, subscribe links) goes to **Postgres** when `DATABASE_URL` is set, because Render's free disk is wiped on restart; tested against a real local Postgres (restart + dropped connection). Committed a real-deals-only snapshot (45: 25 Slickdeals + 20 local via Tavily). Confirmed both GitHub secrets work in the Live LLM check (DeepSeek 13/13, Tavily 12 searches → 14 local deals). 65 tests.
+
+**Next person: start here** (Olivia's asks, 12-01). After the Render deploy below, work on these two, in this order. Claim them in the group chat; one branch each.
+
+1. **Improve the agentic workflow (Phase 2, PRIORITIES 2.10).** Today the agent only acts when someone chats with it. Make it act more like an agent:
+   - **Weekly run on its own:** a scheduled job takes the new snapshot, then for each user runs their picks: "Add automatically" users get them added to their calendar; "Ask me first" users find them waiting for approval next time they open the app. It needs something that runs on a timer even when nobody visits (the free Render app sleeps after 15 min): a GitHub Actions `schedule:` job is free. It would need the database URL as a GitHub secret (use Render's *External* Database URL). This is a new scheduled job against real APIs, so agree on it as a team first.
+   - **Multi-step requests:** "find me two cheap date nights this week and add the best ones" should search, run a live local search if the results are thin, compare, then ask for approval **once** for the batch. Today each step is a separate chat turn.
+   - **Learn from what users do:** approvals, rejections, and removed deals should shift future picks (e.g. keep a short "likes / doesn't want" list on the profile) and show up in "What we learned about you".
+   - **Keep the rules:** single agent (D4), human approval before calendar writes in "Ask me first" mode, never buys or messages anyone else. Add checks for the new behavior to `scripts/live_check.py` and record the before/after in `EVALUATION.md`.
+
+2. **Email and text reminders (PRIORITIES 2.11, 2.12).** Opt-in reminders for deals on the user's CalenDeal calendar, as well as the calendar alert.
+   - **Start tab:** optional email and/or phone number, a "remind me" checkbox for each, and when (e.g. the morning a deal starts, the day before it ends). Save them with the profile in the database (`store.py`), never in logs or git.
+   - **Email first:** use a transactional email service with a free tier (check current free limits and terms, e.g. Resend, SendGrid, Brevo). Every email gets an unsubscribe link. The key goes in `.env`, Render's environment, and GitHub secrets, like the others.
+   - **Text second:** SMS costs money per message (e.g. Twilio), and texting US numbers from an app requires carrier registration (A2P 10DLC), which takes time. Check both before promising texts. For the class demo, a trial account that only texts teammates' verified numbers may be enough. Support replying STOP.
+   - **Sending on time:** the same scheduled job as the weekly run can send the day's reminders.
+   - **Write it down:** add a decision to `DECISIONS.md`, follow the reminder rule in `GUARDRAILS.md`, and test with a fake sender (no real emails or texts in tests).
+
+**Left / next (needs a person):** Create the Render account and Blueprint (`docs/DEPLOY.md`, ~10 min), paste the DeepSeek and Tavily keys into Render, then test **Add to Google Calendar** on the live URL. Refresh the snapshot weekly (deals expire ~a week out).
+
+**Broken or unsure:** Not deployed yet, so not tested on Render itself: whether files from the build step survive into the running app (if not, the app embeds the snapshot on first use: slower and a higher memory peak once), and whether the Blueprint accepts `plan: free` for the database (fallback in DEPLOY.md). Memory headroom is small (512 MB plan). The free database expires 30 days after creation.
+
+**Files touched:** `calendeal/vectorstore.py` (new), `calendeal/store.py`, `calendeal/matcher.py`, `calendeal/feed.py`, `render.yaml` (new), `docs/DEPLOY.md` (new), `scripts/memory_check.py` (new), `tests/test_vectorstore.py` (new), `tests/test_store_db.py` (new), `tests/test_feed.py`, `requirements.txt`, `.env.example`, `.gitignore`, `.github/workflows/live-llm-check.yml`, `data/snapshots/2026-12-01.json`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/LAB_PATTERNS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 — Zach (+ Claude) — branch `zach/dealnews-in-app`
 **Did:** The app's live-source fallback (used when there's no snapshot) now includes `dealnews` too; it was still `sample,slickdeals,local_search`. Same default in `.env.example`.
 **Left / next:** Take a fresh snapshot so the app uses one: `python -m calendeal.main snapshot` (runs every source, DealNews included).
