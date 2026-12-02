@@ -14,6 +14,14 @@ Template:
 
 ---
 
+## 2026-12-01 (night) — Zach (+ Claude) — branch `zach/ux-loading-subscribe`
+**Did:** UX fixes from testing the live site. (1) Buttons show they're working: "Save & find my deals", "Add selected to my calendar" and "Refresh picks" change to "Finding your deals…" / "Adding…" / "Refreshing picks…" with a spinner and can't be double-clicked; they reset even if the action errors. (2) "Add" no longer re-runs the whole search (it was matching + LLM-reranking again just to redraw the list, which made it feel broken); new `week_view()` redraws from the session's picks. (3) Subscribe up front: a "1 · Connect your phone calendar first" card (Apple + Google) at the top of This week after Save & find, and the "Added" message now says the deals reach the phone once subscribed. (4) Status line is user-facing now ("353 deals · updated Dec 1", plus "search-only mode" only if the AI key is missing); the source + model line moved to the server log (`[calendeal] …`). 4 new tests in `tests/test_ui.py`.
+**Left / next:** Chat replies still show internal deal ids like `[5d5f1fd3…]` (from the agent prompt, not the UI); whoever owns the agent could hide them.
+**Broken or unsure:** Nothing new. Note: `webcal://` (Apple) links do nothing inside in-app browsers (e.g. the Claude/Instagram browser); they work in Safari/Chrome.
+**Files touched:** `app/app.py`, `tests/test_ui.py`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 — Zach (+ Claude) — branch `zach/ui-restyle`
 **Did:** Styling only, no logic changes. New "bold & playful" look in `app/app.py`: cream background, ink outlines with chunky offset shadows, electric blue for actions, yellow for savings/codes/selected chips, coral for "ends soon". Bricolage Grotesque headings + Inter body. New header with logo, pill tabs, cleaner form labels, restyled chat bubbles and example chips, Gradio footer hidden. Deal cards now show the store, an "Ends today / tomorrow / Sun Dec 6" pill, a "% OFF" sticker when the title has a percentage, the promo code as a ticket, and a "Get deal →" button. Colors are forced the same in dark mode. Tests for the card pieces in `tests/test_ui.py`. 65 tests.
 **Left / next:** Check it on a real phone. Optional: a "Starts…" style for upcoming deals, and a matching look for the Calendar tab's event list.

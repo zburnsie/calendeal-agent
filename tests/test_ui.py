@@ -38,3 +38,38 @@ def test_card_pieces():
 def test_card_without_extras():
     html = app.card(Deal("Board game BOGO", "Game shop", TODAY, date(2026, 12, 5)))
     assert 'class="save"' not in html and 'class="code"' not in html and "Get deal" not in html
+
+
+def test_status_note_hides_model():
+    note = app.status_note()
+    assert note.startswith(f"{len(app.POOL)} deals · ")
+    assert "deepseek" not in note.lower() and "llm" not in note.lower()
+
+
+def test_busy_and_idle_buttons():
+    assert app.busy("Adding…")() == {"__type__": "update", "value": "Adding…", "interactive": False}
+    assert app.idle("Add")()["interactive"] is True
+
+
+def test_compact_subscribe_card():
+    assert app.subscribe_box(None, compact=True) == ""
+    s = {"profile": __import__("calendeal.models", fromlist=["UserProfile"]).UserProfile(name="Test Person"),
+         "base_url": "https://calendeal.example.com"}
+    html = app.subscribe_box(s, compact=True)
+    assert "Connect your phone calendar first" in html and "webcal://" in html and "calendar.google.com" in html
+
+
+def test_add_selected_does_not_search_again(monkeypatch):
+    from calendeal.models import UserProfile
+    p = UserProfile(name="Test Person")
+    d = Deal("Running shoes 40% off", "Nike", TODAY, TODAY)
+    session = {"profile": p, "picks": [d]}
+
+    def boom(*a, **k):
+        raise AssertionError("add_selected should reuse the picks, not search again")
+    monkeypatch.setattr(app.matcher, "match", boom)
+    monkeypatch.setattr(app.store, "add", lambda name, deals, limit=None: deals)
+    monkeypatch.setattr(app.store, "calendar", lambda name: [])
+    monkeypatch.setattr(app, "calendar_view", lambda s: ("", None, None, ""))
+    out = app.add_selected(session, [d.deal_id])
+    assert "Added 1 deal(s)" in out[3] and "subscribed" in out[3]
