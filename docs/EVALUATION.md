@@ -66,16 +66,18 @@ Deal lists show as a count plus the first few titles. Agent runs carry `thread_i
 
 **Run it:** `python scripts/compare_runs.py` runs the 4 settings above on one snapshot for the 3 demo profiles (Emma: food/entertainment, Gabe: grocery/health/car with Tide + Crest, Olivia: clothing/electronics/gifts/shopping) and writes `docs/eval/<snapshot>/results.md`. Each run × profile is a LangSmith trace named `eval: …`, tag `eval-comparison`. Relevance needs people: a teammate who didn't build the matcher fills `relevant (y/n)` in the **blind** `labels.csv` (no run names, shuffled), then `python scripts/compare_runs.py --score docs/eval/<snapshot>`.
 
-**2026-12-01 snapshot (353 real deals), DeepSeek for run 4.** Full table and every pick: [`docs/eval/2026-12-01/results.md`](eval/2026-12-01/results.md). Relevance labels still to do.
+**2026-12-01 snapshot (353 real deals), DeepSeek for run 4.** Full table and every pick: [`docs/eval/2026-12-01/results.md`](eval/2026-12-01/results.md). Relevance labeled blind by Tessa (53 unique deals; she didn't build the matcher).
 
-| Run | Category fit | Stores / profile | Overlap | Unsafe | "Why you" | Time / profile | Cost / profile |
-|---|---|---|---|---|---|---|---|
-| 1 keywords | 81% | 6.0 | 0% | 0 | 0 | 0.3 s | $0 |
-| 2 semantic | 54% | 6.7 | 3% | 0 | 0 | 0.2 s | $0 |
-| 3 semantic + filters | 100%* | 6.3 | 0% | 0 | 0 | 0.0 s | $0 |
-| 4 + AI rerank | 100%* | 5.7 | 0% | 0 | 20/20 | 1.6 s | ~$0.0004–0.0008 |
+| Run | Relevant (labeled) | Category fit | Stores / profile | Overlap | Unsafe | "Why you" | Time / profile | Cost / profile |
+|---|---|---|---|---|---|---|---|---|
+| 1 keywords | 82% | 81% | 6.0 | 0% | 0 | 0 | 0.3 s | $0 |
+| 2 semantic | 59% | 54% | 6.7 | 3% | 0 | 0 | 0.2 s | $0 |
+| 3 semantic + filters | 91% | 100%* | 6.3 | 0% | 0 | 0 | 0.0 s | $0 |
+| 4 + AI rerank | **95%** | 100%* | 5.7 | 0% | 0 | 20/20 | 1.6 s | ~$0.0004–0.0008 |
 
-\* by construction (runs 3–4 filter by category), so only the labeled relevance can rank 3 vs. 4.
+\* by construction (runs 3–4 filter by category); the labeled column is what ranks 3 vs. 4.
+
+**Bottom line:** the full agent (run 4) has the most relevant picks (95%), up from 59% for semantic search alone, for under a tenth of a cent per person per week. The checkboxes do most of the work (59% → 91%); the AI rerank adds the last step (91% → 95%) plus a "why you" line on every pick. One labeler and 3 profiles, so treat the gaps as directional.
 
 What the picks show (read them in `results.md`):
 - **Semantic search alone is worse than keywords here** (54% vs. 81% category fit). The profile text is short, so meaning-matching drifts: camping gear and pillows for a food-and-movies profile, slippers and towels for a grocery profile. Keywords stay closer but pick odd things (a karaoke machine; haircuts for someone who asked about oil changes) and repeat a store (3 near-identical Under Armour shoes).

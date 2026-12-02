@@ -18,7 +18,7 @@ Template:
 
 **Did:** Tier 1.12 comparison runs. `scripts/compare_runs.py` runs 4 settings (keywords → semantic → + checkboxes/store boost → + AI rerank) on one snapshot for the 3 demo profiles, with automatic metrics (category fit, variety, overlap, safety, time, tokens, cost) and a LangSmith trace per run × profile (tag `eval-comparison`). Ran it on the 12-01 snapshot: semantic search alone drifts (54% category fit vs. 81% for keywords); the checkboxes fix that; the AI rerank gives the most sensible picks with a "why you" line for ~$0.0004–0.0008 per profile. Data gap: 5 food / 3 grocery deals of 353. Results in `EVALUATION.md` and `docs/eval/2026-12-01/`. 101 tests.
 
-**Left / next:** **Someone who didn't build the matcher** fills `relevant (y/n)` in `docs/eval/2026-12-01/labels.csv` (53 rows, blind: no run names), then `python scripts/compare_runs.py --score docs/eval/2026-12-01` and copy the "Relevant" column into `EVALUATION.md`. Rerunning without `--force` keeps labels.
+**Left / next:** Done: labels filled (Tessa, blind) and scored: relevance 82% keywords, 59% semantic, 91% + filters, 95% + AI rerank (in `EVALUATION.md`). Rerunning without `--force` keeps labels.
 
 **Broken or unsure:** Category fit is only a stand-in for relevance and is 100% by construction for runs 3–4. The SMS work is on a separate local branch (`tessa/sms-reminders`), not in this one.
 

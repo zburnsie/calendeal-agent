@@ -10,10 +10,10 @@
 ## Results
 | Run | Relevant (labeled) | Category fit | Stores / profile | Categories / profile | Overlap between profiles | Unsafe | Avoid-list hits | "Why you" lines | Time / profile | Tokens / profile | Cost / profile |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 keywords | — | 81% | 6.0 | 3.3 | 0% | 0 | 0 | 0/22 | 0.3 s | 0 | $0 |
-| 2 semantic | — | 54% | 6.7 | 3.7 | 3% | 0 | 0 | 0/22 | 0.2 s | 0 | $0 |
-| 3 semantic + filters | — | 100% | 6.3 | 2.7 | 0% | 0 | 0 | 0/22 | 0.0 s | 0 | $0 |
-| 4 + AI rerank | — | 100% | 5.7 | 2.3 | 0% | 0 | 0 | 20/20 | 1.6 s | 2,148 | $0.00042–0.00084 |
+| 1 keywords | 82% | 81% | 6.0 | 3.3 | 0% | 0 | 0 | 0/22 | 0.3 s | 0 | $0 |
+| 2 semantic | 59% | 54% | 6.7 | 3.7 | 3% | 0 | 0 | 0/22 | 0.2 s | 0 | $0 |
+| 3 semantic + filters | 91% | 100% | 6.3 | 2.7 | 0% | 0 | 0 | 0/22 | 0.0 s | 0 | $0 |
+| 4 + AI rerank | 95% | 100% | 5.7 | 2.3 | 0% | 0 | 0 | 20/20 | 1.6 s | 2,148 | $0.00042–0.00084 |
 
 **Relevant (labeled)**: share of picks a teammate marked useful in `labels.csv` (blind); filled in by `--score`.  
 **Category fit**: share of picks in the profile's checked categories (automatic stand-in for relevance). Runs 3-4 filter by category, so they score 100% by construction: only the labeled column can rank them.  

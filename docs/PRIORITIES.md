@@ -20,7 +20,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 1.9 | **Intake**: category checkboxes + free-text notes → `UserProfile` | ✅ | App "Start" tab |
 | 1.10 | **Web app, mobile-friendly**: intake, deal list, calendar link, chat | ✅ v1 | `app/app.py` (Gradio). Polish welcome |
 | 1.11 | **2–3 demo profiles** that get visibly different results | ✅ | `profiles/` |
-| 1.12 | **Evaluation runs**: compare matcher settings 3–4 times and report the results | 🟡 | 4 runs done on the 12-01 snapshot (`scripts/compare_runs.py`, Tessa); results in `EVALUATION.md` → Results. **Needs:** a teammate to label `docs/eval/2026-12-01/labels.csv` (53 deals, ~15 min), then `--score` |
+| 1.12 | **Evaluation runs**: compare matcher settings 3–4 times and report the results | ✅ | 4 runs on the 12-01 snapshot (`scripts/compare_runs.py`, Tessa), labeled: relevance 82% keywords → 59% semantic → 91% + filters → 95% + AI rerank. Results in `EVALUATION.md` → Results |
 | 1.13 | Weekly limit on deals per user | ✅ | `max_deals_per_week` |
 
 ## Tier 2 — hope to ship (the "agentic" layer)
