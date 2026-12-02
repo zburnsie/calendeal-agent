@@ -73,3 +73,28 @@ def test_add_selected_does_not_search_again(monkeypatch):
     monkeypatch.setattr(app, "calendar_view", lambda s: ("", None, None, ""))
     out = app.add_selected(session, [d.deal_id])
     assert "Added 1 deal(s)" in out[3] and "subscribed" in out[3]
+
+
+# ----- text reminders on the Start tab -----
+
+def test_saved_phone_number_is_never_put_back_in_the_form():
+    from calendeal.models import UserProfile
+
+    form = app.profile_to_form(UserProfile(name="P", sms_reminders=True, phone="+18015550100"))
+    assert len(form) == app.FORM_SIZE
+    assert "+18015550100" not in [str(x) for x in form]
+
+
+def test_reminder_settings_validate_the_number(tmp_path, monkeypatch):
+    from calendeal import store
+    from calendeal.models import UserProfile
+
+    monkeypatch.setattr(store, "USERS", tmp_path / "users")
+    assert app.reminder_settings("P", True, "801-555-0100", ["The day before it ends"]) == (True, "+18015550100", ["ending"])
+    assert app.reminder_settings("P", False, "801-555-0100", []) == (False, "", ["start"])
+    with pytest.raises(app.gr.Error):
+        app.reminder_settings("P", True, "12", [])
+    with pytest.raises(app.gr.Error):
+        app.reminder_settings("P", True, "", [])          # on, but no number anywhere
+    store.save_profile(UserProfile(name="P", sms_reminders=True, phone="+18015550100"))
+    assert app.reminder_settings("P", True, "", [])[1] == "+18015550100"  # empty box keeps the saved number

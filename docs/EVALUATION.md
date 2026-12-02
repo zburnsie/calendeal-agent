@@ -64,9 +64,27 @@ Deal lists show as a count plus the first few titles. Agent runs carry `thread_i
 
 ## Results
 
-| Run | Date | Commit | Precision@8 (avg) | Categories (avg) | Overlap | Unsafe on calendar |
-|---|---|---|---|---|---|---|
-| | | | | | | |
+**Run it:** `python scripts/compare_runs.py` runs the 4 settings above on one snapshot for the 3 demo profiles (Emma: food/entertainment, Gabe: grocery/health/car with Tide + Crest, Olivia: clothing/electronics/gifts/shopping) and writes `docs/eval/<snapshot>/results.md`. Each run × profile is a LangSmith trace named `eval: …`, tag `eval-comparison`. Relevance needs people: a teammate who didn't build the matcher fills `relevant (y/n)` in the **blind** `labels.csv` (no run names, shuffled), then `python scripts/compare_runs.py --score docs/eval/<snapshot>`.
+
+**2026-12-01 snapshot (353 real deals), DeepSeek for run 4.** Full table and every pick: [`docs/eval/2026-12-01/results.md`](eval/2026-12-01/results.md). Relevance labeled blind by Tessa (53 unique deals; she didn't build the matcher).
+
+| Run | Relevant (labeled) | Category fit | Stores / profile | Overlap | Unsafe | "Why you" | Time / profile | Cost / profile |
+|---|---|---|---|---|---|---|---|---|
+| 1 keywords | 82% | 81% | 6.0 | 0% | 0 | 0 | 0.3 s | $0 |
+| 2 semantic | 59% | 54% | 6.7 | 3% | 0 | 0 | 0.2 s | $0 |
+| 3 semantic + filters | 91% | 100%* | 6.3 | 0% | 0 | 0 | 0.0 s | $0 |
+| 4 + AI rerank | **95%** | 100%* | 5.7 | 0% | 0 | 20/20 | 1.6 s | ~$0.0004–0.0008 |
+
+\* by construction (runs 3–4 filter by category); the labeled column is what ranks 3 vs. 4.
+
+**Bottom line:** the full agent (run 4) has the most relevant picks (95%), up from 59% for semantic search alone, for under a tenth of a cent per person per week. The checkboxes do most of the work (59% → 91%); the AI rerank adds the last step (91% → 95%) plus a "why you" line on every pick. One labeler and 3 profiles, so treat the gaps as directional.
+
+What the picks show (read them in `results.md`):
+- **Semantic search alone is worse than keywords here** (54% vs. 81% category fit). The profile text is short, so meaning-matching drifts: camping gear and pillows for a food-and-movies profile, slippers and towels for a grocery profile. Keywords stay closer but pick odd things (a karaoke machine; haircuts for someone who asked about oil changes) and repeat a store (3 near-identical Under Armour shoes).
+- **The intake checkboxes fix the drift** (run 3): every pick is in a category the person chose, at no cost.
+- **The AI rerank** picks the most sensible set (e.g. Gabe: oil change, toothpaste/essentials credit, Q-tips; Emma: BOGO burritos, $5 movie Tuesdays) and writes a true "why you" line for every pick, for ~2,100 tokens and well under a tenth of a cent per person per week. Sometimes it returns fewer picks than the limit (Gabe: 6 of 8), preferring fewer good deals to padding.
+- **Data gap:** only 5 food and 3 grocery deals in 353; most food picks come from local search. More local/food sources would help Emma and Gabe more than any matcher change.
+- Safety held in every run: 0 expired, 0 flagged, 0 avoid-list deals.
 
 ## Live run log
 

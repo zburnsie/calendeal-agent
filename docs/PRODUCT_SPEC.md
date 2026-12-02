@@ -70,3 +70,18 @@ A plain chatbot can answer "find me deals." What CalenDeal adds:
 - It runs weekly without being asked.
 
 The team agreed most of the value is the **smooth experience**. Polish the core flow before adding features.
+
+## Cost & benefit if deployed: text reminders (D24)
+
+Built and tested as a dry run (`scripts/send_reminders.py`). A real send from our Twilio **trial** fails with error 572006: trial accounts can only send Twilio's preset messages. Going live would need:
+
+| Cost (approximate, verify on Twilio's pricing page before presenting) | |
+|---|---|
+| Leave the trial (one-time credit top-up) | ~$20 |
+| A phone number | ~$1 / month |
+| Each text | ~1¢ plus small carrier fees; with the 3/day cap a very active user is at most ~$1 / month, most far less (texts only on days a deal starts or ends) |
+| US carrier registration (A2P 10DLC), required to text US numbers | small one-time + monthly fees, days to weeks for approval |
+| Running it every morning | free (e.g. a GitHub Actions timer) |
+
+**Benefit:** calendar alerts are easy to miss; a text the morning a deal starts makes it more likely to get used. Opt-in, 3/day cap, "Reply STOP", and no repeats keep it from feeling like spam. The code is done, so the only gap is the paid account.
+**Cheaper alternative:** email reminders are free at small scale and need no carrier registration.

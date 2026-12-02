@@ -99,6 +99,11 @@ class UserProfile:
     prefers_online: bool = False
     hitl_mode: str = "approve"                           # "auto" = straight to calendar, "approve" = user taps first
     max_deals_per_week: int = 8
+    # Opt-in text reminders (calendeal/reminders.py, D24). The phone number is personal data: it's only
+    # saved with the profile (store.py), never logged, traced, shown to other users, or committed.
+    sms_reminders: bool = False
+    phone: str = ""                                      # "+18015550100"; only used when sms_reminders is on
+    remind_when: list[str] = field(default_factory=lambda: ["start"])  # "start" = morning it starts, "ending" = day before it ends
 
     def __post_init__(self) -> None:
         if self.hitl_mode not in HITL_MODES:

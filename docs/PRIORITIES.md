@@ -20,7 +20,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 1.9 | **Intake**: category checkboxes + free-text notes → `UserProfile` | ✅ | App "Start" tab |
 | 1.10 | **Web app, mobile-friendly**: intake, deal list, calendar link, chat | ✅ v1 | `app/app.py` (Gradio). Polish welcome |
 | 1.11 | **2–3 demo profiles** that get visibly different results | ✅ | `profiles/` |
-| 1.12 | **Evaluation runs**: compare matcher settings 3–4 times and report the results | 🟡 | LangSmith tracing on (`calendeal/tracing.py`, Tessa); comparison runs next. `docs/EVALUATION.md` |
+| 1.12 | **Evaluation runs**: compare matcher settings 3–4 times and report the results | ✅ | 4 runs on the 12-01 snapshot (`scripts/compare_runs.py`, Tessa), labeled: relevance 82% keywords → 59% semantic → 91% + filters → 95% + AI rerank. Results in `EVALUATION.md` → Results |
 | 1.13 | Weekly limit on deals per user | ✅ | `max_deals_per_week` |
 
 ## Tier 2 — hope to ship (the "agentic" layer)
@@ -38,7 +38,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 2.9 | Facebook group / community deal sources (public only) | ⬜ | Check terms first |
 | 2.10 | **Improve the agentic workflow** (Phase 2): weekly autonomous run, multi-step plans, learning from approvals/removals | 🟡 **started** | Time-bounded deal goals added: chat/UI setup, snapshot matching, daily GitHub Actions workflow. Multi-step plans and feedback learning remain. See `ARCHITECTURE.md` → "Deal goal monitoring" |
 | 2.11 | **Email reminders** for deals on your CalenDeal calendar (opt-in) | ⬜ **next** | Moved up from Tier 3.2 (Olivia, 12-01). Email first |
-| 2.12 | **Text (SMS) reminders** (opt-in) | ⬜ **next** | Moved up from Tier 3.2. Costs money per text and US texting needs carrier registration: check before promising it |
+| 2.12 | **Text (SMS) reminders** (opt-in) | 🟡 | Built (Tessa, D24): Start tab opt-in, `calendeal/reminders.py`, `scripts/send_reminders.py` (dry run by default). Twilio trial = verified numbers only; run by hand for now. Needs a real Twilio send + a team call on a daily timer |
 
 ## Tier 3 — nice to have
 

@@ -1,0 +1,134 @@
+{
+ "meta": {
+  "snapshot": "2026-12-01",
+  "deals": 353,
+  "today": "2026-12-01",
+  "commit": "fa3e8a8",
+  "llm": "deepseek:deepseek-flash",
+  "profiles": [
+   "Eats Out Emma",
+   "Grocery Saver Gabe",
+   "Online Olivia"
+  ]
+ },
+ "picks": {
+  "1 keywords": {
+   "Eats Out Emma": [
+    "efcbbf71dc1bfdd5",
+    "1d8bdbb64071a55e",
+    "abbf40d054faea9e",
+    "9a8f9d41f82839c6",
+    "042797f0bd5a3c1e",
+    "7750d99dfde27118"
+   ],
+   "Grocery Saver Gabe": [
+    "4237c0b02fdd53a0",
+    "93ccb8df3a72e26c",
+    "5936faf4980b0bf6",
+    "0bcbe2aead1c4a62",
+    "03b13ef0d58a8516",
+    "1c03932e45966e77",
+    "51d32666fbbdc197",
+    "5c5567284a130d50"
+   ],
+   "Online Olivia": [
+    "1aa31516f3e466b0",
+    "dc9e2172a75d5030",
+    "f5b4bc8db7ebc666",
+    "0aa18d94f93c50ec",
+    "71c0ef7c29a47726",
+    "6e49864947516ca5",
+    "54d44328b4578017",
+    "175930a91e2fb069"
+   ]
+  },
+  "2 semantic": {
+   "Eats Out Emma": [
+    "1d8bdbb64071a55e",
+    "7750d99dfde27118",
+    "d68a1ce7072244e9",
+    "5936faf4980b0bf6",
+    "9c46bb3518659b24",
+    "f6955c7e957af707"
+   ],
+   "Grocery Saver Gabe": [
+    "a10ba9338fece0e4",
+    "e1ce17cc0227c069",
+    "debb5b4202ac7d06",
+    "975d42b90f98b68c",
+    "4237c0b02fdd53a0",
+    "1c37ed0ec16013ce",
+    "5ece640e42316a8e",
+    "1d8bdbb64071a55e"
+   ],
+   "Online Olivia": [
+    "54d44328b4578017",
+    "1150fff588ebdee3",
+    "0b7ed36532567b46",
+    "cf1cd2bc1ac0f14f",
+    "e469b57bac6339d4",
+    "0aa18d94f93c50ec",
+    "f0a06cef5b7cbd4a",
+    "aa03b392d6c69ddf"
+   ]
+  },
+  "3 semantic + filters": {
+   "Eats Out Emma": [
+    "1d8bdbb64071a55e",
+    "7750d99dfde27118",
+    "5936faf4980b0bf6",
+    "975d42b90f98b68c",
+    "789bf4ccc1bfa5be",
+    "ede602066732f39b"
+   ],
+   "Grocery Saver Gabe": [
+    "a10ba9338fece0e4",
+    "debb5b4202ac7d06",
+    "03b13ef0d58a8516",
+    "4237c0b02fdd53a0",
+    "3cc6f1381dbd9605",
+    "3898f3ec69168c1e",
+    "020315edce9bdf0f",
+    "e209aec919cdab32"
+   ],
+   "Online Olivia": [
+    "54d44328b4578017",
+    "0b7ed36532567b46",
+    "e469b57bac6339d4",
+    "f0a06cef5b7cbd4a",
+    "aa03b392d6c69ddf",
+    "aa28437b997cf46f",
+    "3a047095883a2519",
+    "78c2c5b7d946cee9"
+   ]
+  },
+  "4 + AI rerank": {
+   "Eats Out Emma": [
+    "1d8bdbb64071a55e",
+    "789bf4ccc1bfa5be",
+    "5936faf4980b0bf6",
+    "975d42b90f98b68c",
+    "7750d99dfde27118",
+    "a7cc8250a1f2fa18"
+   ],
+   "Grocery Saver Gabe": [
+    "4237c0b02fdd53a0",
+    "debb5b4202ac7d06",
+    "8a1c0be40aa5a565",
+    "a10ba9338fece0e4",
+    "55d46d0f8b14cca1",
+    "020315edce9bdf0f"
+   ],
+   "Online Olivia": [
+    "0aa18d94f93c50ec",
+    "e469b57bac6339d4",
+    "71c0ef7c29a47726",
+    "f0a06cef5b7cbd4a",
+    "54d44328b4578017",
+    "3a047095883a2519",
+    "aa28437b997cf46f",
+    "0e376e4d3ecc4d95"
+   ]
+  }
+ }
+}

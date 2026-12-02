@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 import gradio as gr  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from calendeal import feed, llm, matcher, monitoring, store  # noqa: E402
+from calendeal import feed, llm, matcher, monitoring, reminders, store  # noqa: E402
 from calendeal.agent import CalenDealAgent  # noqa: E402
 from calendeal.middleware import check_before_add  # noqa: E402
 from calendeal.models import CATEGORIES, MAX_DEALS_CAP, Deal, UserProfile  # noqa: E402
@@ -297,6 +297,9 @@ def about_md(p: UserProfile) -> str:
         ("Where", f"{p.location or '—'} (within {p.radius_miles} mi)" + (" · prefers online" if p.prefers_online else "")),
         ("Calendar", f"{'adds automatically' if p.hitl_mode == 'auto' else 'asks you first'}, up to {p.max_deals_per_week}/week"),
     ]
+    if p.sms_reminders:
+        when = " and ".join(reminders.KINDS[k] for k in p.remind_when if k in reminders.KINDS) or "—"
+        rows.append(("Text reminders", f"on, to {reminders.mask(p.phone)} ({when})"))
     if p.notes:
         rows.append(("Notes", p.notes))
     return "#### What we learned about you\n" + "\n".join(f"- **{k}:** {v}" for k, v in rows) + \
@@ -319,23 +322,30 @@ def parse_brands(s: str) -> dict[str, str]:
     return out
 
 
+REMIND_LABELS = {"start": "The morning a deal starts", "ending": "The day before it ends"}
+FORM_SIZE = 15  # fields in the Start form (see `form` in build_ui)
+
+
 def profile_to_form(p: UserProfile):
     return (
         p.name, [CATEGORY_LABELS[c] for c in p.categories if c in CATEGORY_LABELS], ", ".join(p.interests),
         ", ".join(p.stores), ", ".join(f"{k}: {v}" for k, v in p.brand_loyal.items()), ", ".join(p.avoid),
         p.notes, p.location, p.radius_miles, p.prefers_online,
         "Ask me first" if p.hitl_mode == "approve" else "Add automatically", p.max_deals_per_week,
+        # The phone number is never put back in the form (anyone can load a saved profile from the
+        # dropdown). Leaving the box empty on save keeps the saved number.
+        p.sms_reminders, "", [REMIND_LABELS[k] for k in p.remind_when if k in REMIND_LABELS],
     )
 
 
 def load_existing(choice: str):
     if not choice:
-        return [gr.update()] * 12
+        return [gr.update()] * FORM_SIZE
     if choice in DEMO_PROFILES:
         p = UserProfile.load(DEMO_PROFILES[choice])
     else:
         p = store.load_profile(choice)
-    return profile_to_form(p) if p else [gr.update()] * 12
+    return profile_to_form(p) if p else [gr.update()] * FORM_SIZE
 
 
 # ---------- core actions ----------
@@ -441,15 +451,33 @@ def week_view(session: dict):
     return cards(picks, "No deals matched yet. Try more categories or interests."), choices, add_btn, added_note
 
 
+def reminder_settings(name: str, sms_on: bool, phone: str, when: list[str]) -> tuple[bool, str, list[str]]:
+    """Validate the text-reminder fields. An empty phone box keeps the number already saved."""
+    kinds = [k for k, label in REMIND_LABELS.items() if label in (when or [])] or ["start"]
+    if not sms_on:
+        return False, "", kinds
+    if (phone or "").strip():
+        number = reminders.normalize_phone(phone)
+        if not number:
+            raise gr.Error("That phone number doesn't look right. Use a US number like 801-555-0100.")
+        return True, number, kinds
+    saved = store.load_profile(name)
+    if saved and saved.phone:
+        return True, saved.phone, kinds
+    raise gr.Error("Add your phone number to get text reminders, or turn them off.")
+
+
 def save_and_find(name, cats, interests, stores, brands, avoid, notes, location, radius, online, mode, limit,
-                  request: gr.Request = None):
+                  sms_on=False, phone="", when=None, request: gr.Request = None):
     if not (name or "").strip():
         raise gr.Error("Add your name first.")
+    sms_on, phone, kinds = reminder_settings(name.strip(), bool(sms_on), phone, when)
     p = UserProfile(
         name=name.strip(), categories=[LABEL_TO_CAT[c] for c in cats or []], interests=parse_list(interests),
         stores=parse_list(stores), brand_loyal=parse_brands(brands), avoid=parse_list(avoid), notes=notes or "",
         location=location or "", radius_miles=int(radius), prefers_online=bool(online),
         hitl_mode="approve" if mode == "Ask me first" else "auto", max_deals_per_week=int(limit),
+        sms_reminders=sms_on, phone=phone, remind_when=kinds,
     )
     store.save_profile(p)
     session = build_session(p)
@@ -586,6 +614,15 @@ def build() -> gr.Blocks:
                 radius = gr.Slider(1, 50, value=15, step=1, label="How far will you go? (miles)")
                 mode = gr.Radio(["Ask me first", "Add automatically"], value="Ask me first", label="Adding to your calendar")
                 limit = gr.Slider(1, MAX_DEALS_CAP, value=8, step=1, label="Most deals per week")
+                with gr.Accordion("Text reminders (optional)", open=False):
+                    sms_on = gr.Checkbox(label="Text me reminders about deals on my CalenDeal calendar")
+                    phone = gr.Textbox(label="Your mobile number", placeholder="801-555-0100",
+                                       info="Leave empty to keep a number you saved before.")
+                    when = gr.CheckboxGroup(list(REMIND_LABELS.values()), value=[REMIND_LABELS["start"]],
+                                            label="When")
+                    gr.Markdown(f"<small>Only you get these texts, only about deals on your CalenDeal calendar, "
+                                f"at most {reminders.MAX_PER_DAY} a day. Msg & data rates may apply. "
+                                "Reply STOP to opt out anytime.</small>")
                 go = gr.Button("Save & find my deals", variant="primary")
 
             with gr.Tab("This week", id="week"):
@@ -633,7 +670,8 @@ def build() -> gr.Blocks:
                              "Add the pizza deal to my calendar", "What's on my calendar?",
                              "Look for oil change deals near me"], inputs=msg)
 
-        form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit]
+        form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit,
+                sms_on, phone, when]
         existing.change(load_existing, existing, form)
         go.click(busy("Finding your deals…"), None, go, queue=False).then(
             save_and_find, form,

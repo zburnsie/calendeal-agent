@@ -26,6 +26,29 @@ Deployment follow-up checklist for the next agent: [`DEPLOYMENT_HANDOFF.md`](DEP
 
 **Files touched:** `.github/workflows/deal-monitoring.yml`, `README.md`, `app/app.py`, `calendeal/agent.py`, `calendeal/main.py`, `calendeal/monitoring.py` (new), `calendeal/sources/local_search.py`, `calendeal/store.py`, `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`, `docs/HANDOFF.md`, `docs/PRIORITIES.md`.
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/sms-reminders` (built on `tessa/langsmith-tracing`, PR #14)
+
+**Did:** Opt-in **text reminders** (Tier 2.12, D24). Start tab → "Text reminders (optional)": checkbox, mobile number, when (morning a deal starts / day before it ends). `calendeal/reminders.py` works out what's due, writes the text (store, code, link, "Reply STOP to opt out"), and sends through Twilio's REST API. `scripts/send_reminders.py` sends today's reminders: **dry run by default**, `--send` for real, `--date` to demo on the sample deals. Guardrails: opt-in only, 3 texts/user/day, never the same reminder twice, numbers masked everywhere (`•••0100`), a saved number is never refilled into the form. The agent still has no messaging tool. Dry run checked on a throwaway user. 123 tests.
+
+**Left / next:**
+1. **First real text:** make a Twilio trial account, verify your own phone in the Twilio console, put `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` in `.env`, turn on reminders for yourself in the app with a deal starting today, then `python scripts/send_reminders.py --send`. Note what arrives in `EVALUATION.md`.
+2. Team decision: run it every morning on a timer (GitHub Actions `schedule:` with `DATABASE_URL` + Twilio secrets), or keep running it by hand for the demo.
+3. Email reminders (2.11) can reuse `reminders.due()` / `message()` with an email sender.
+
+**Broken or unsure:** Real send tried 2026-12-02: the dry run worked (3 due, 3 held by the daily limit), but Twilio rejected every message with **error 572006**: trial accounts can now only send Twilio's preset template messages, not our own text. A real text needs an upgraded (paid) account, plus A2P 10DLC registration for US numbers. Fixed along the way: failed sends now count toward the 3/day limit (before, a rejecting account tried every deal). The "Load a saved profile" dropdown lets anyone load anyone's saved profile (existing behavior); phone numbers are kept out of the form for that reason.
+
+**Files touched:** `calendeal/reminders.py` (new), `scripts/send_reminders.py` (new), `calendeal/models.py`, `calendeal/store.py`, `calendeal/tracing.py`, `app/app.py`, `tests/test_reminders.py` (new), `tests/test_ui.py`, `.env.example`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/eval-comparison`
+
+**Did:** Tier 1.12 comparison runs. `scripts/compare_runs.py` runs 4 settings (keywords → semantic → + checkboxes/store boost → + AI rerank) on one snapshot for the 3 demo profiles, with automatic metrics (category fit, variety, overlap, safety, time, tokens, cost) and a LangSmith trace per run × profile (tag `eval-comparison`). Ran it on the 12-01 snapshot: semantic search alone drifts (54% category fit vs. 81% for keywords); the checkboxes fix that; the AI rerank gives the most sensible picks with a "why you" line for ~$0.0004–0.0008 per profile. Data gap: 5 food / 3 grocery deals of 353. Results in `EVALUATION.md` and `docs/eval/2026-12-01/`. 101 tests.
+
+**Left / next:** Done: labels filled (Tessa, blind) and scored: relevance 82% keywords, 59% semantic, 91% + filters, 95% + AI rerank (in `EVALUATION.md`). Rerunning without `--force` keeps labels.
+
+**Broken or unsure:** Category fit is only a stand-in for relevance and is 100% by construction for runs 3–4. The SMS work is on a separate local branch (`tessa/sms-reminders`), not in this one.
+
+**Files touched:** `scripts/compare_runs.py` (new), `tests/test_compare_runs.py` (new), `docs/eval/2026-12-01/` (new: results.md, picks.json, labels.csv), `docs/EVALUATION.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
 ---
 
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
