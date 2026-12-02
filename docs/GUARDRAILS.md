@@ -33,6 +33,7 @@ Every deal URL is checked with the **VirusTotal** public API before it can reach
 - `max_deals_per_week` caps calendar events (user-selectable, default 8, hard max 20).
 - The agent never buys anything, never enters payment info, and never sends messages as the user.
 - Reminders (email/text, Tier 2.11–2.12) are messages **to** the user **from CalenDeal**, about deals already on their CalenDeal calendar. Only with their opt-in, to the address/number they gave, with a one-tap way to stop (unsubscribe link, STOP). Never to anyone else. Their email/phone are personal data: store them in the database only, never log them, never commit them.
+  - Text reminders as built (D24, `calendeal/reminders.py`): opt-in checkbox + the user's own number; at most 3 texts per user per day; each reminder sent once; only deals on their own calendar that haven't ended; every text ends "Reply STOP to opt out" (Twilio handles STOP). Numbers are masked (`•••0100`) in all output and traces, and a saved number is never put back in the Start form. Sending is a separate script, **not an agent tool**, so the agent still can't message anyone.
 
 ## 5. Privacy
 

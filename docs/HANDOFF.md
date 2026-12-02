@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/sms-reminders` (built on `tessa/langsmith-tracing`, PR #14)
+
+**Did:** Opt-in **text reminders** (Tier 2.12, D24). Start tab → "Text reminders (optional)": checkbox, mobile number, when (morning a deal starts / day before it ends). `calendeal/reminders.py` works out what's due, writes the text (store, code, link, "Reply STOP to opt out"), and sends through Twilio's REST API. `scripts/send_reminders.py` sends today's reminders: **dry run by default**, `--send` for real, `--date` to demo on the sample deals. Guardrails: opt-in only, 3 texts/user/day, never the same reminder twice, numbers masked everywhere (`•••0100`), a saved number is never refilled into the form. The agent still has no messaging tool. Dry run checked on a throwaway user. 123 tests.
+
+**Left / next:**
+1. **First real text:** make a Twilio trial account, verify your own phone in the Twilio console, put `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` in `.env`, turn on reminders for yourself in the app with a deal starting today, then `python scripts/send_reminders.py --send`. Note what arrives in `EVALUATION.md`.
+2. Team decision: run it every morning on a timer (GitHub Actions `schedule:` with `DATABASE_URL` + Twilio secrets), or keep running it by hand for the demo.
+3. Email reminders (2.11) can reuse `reminders.due()` / `message()` with an email sender.
+
+**Broken or unsure:** Never sent a real text yet. Texts only reach numbers verified in the Twilio trial, with Twilio's trial prefix. The "Load a saved profile" dropdown lets anyone load anyone's saved profile (existing behavior); phone numbers are kept out of the form for that reason.
+
+**Files touched:** `calendeal/reminders.py` (new), `scripts/send_reminders.py` (new), `calendeal/models.py`, `calendeal/store.py`, `calendeal/tracing.py`, `app/app.py`, `tests/test_reminders.py` (new), `tests/test_ui.py`, `.env.example`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
 
 **Did:** (1) **VirusTotal now runs right before a deal is added** to a calendar (D23): `middleware.check_before_add()` in the agent's `add_to_calendar`, the app's Add button, and auto-add. Flagged links are blocked with a message; unknown links are added as "not yet safety-checked". `add_to_calendar` also refuses ended deals given by id (it didn't before). (2) **`scripts/guardrail_check.py`**: 10 attacks on the real LLM (Reject/Approve, weekly limit, "buy it", "text my roommate", prompt injection in a deal, live VirusTotal block, flagged link, ended deal, invented local deals), each a scored LangSmith trace tagged `guardrail-check`. **10/10 held** on DeepSeek; details in `EVALUATION.md`. Tests can't reach VirusTotal or LangSmith (`tests/conftest.py`). 96 tests.

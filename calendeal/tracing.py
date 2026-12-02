@@ -19,6 +19,7 @@ people's data. See docs/GUARDRAILS.md → "Privacy".
 """
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
 from typing import Any, Callable
 
 from langsmith import traceable
@@ -50,7 +51,9 @@ def summarize(value: Any) -> Any:
     if isinstance(value, (str, int, float, bool)) or value is None:
         return value
     if isinstance(value, list):
-        return {"count": len(value)}
+        return {"count": len(value), "first": [summarize(v) for v in value[:TITLES_SHOWN]]}
+    if is_dataclass(value) and not isinstance(value, type):  # e.g. reminders.Result (numbers already masked)
+        return {k: summarize(v) for k, v in asdict(value).items()}
     return type(value).__name__  # models, clients, functions: just say what they are
 
 

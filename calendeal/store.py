@@ -222,6 +222,17 @@ def dismissed(user: str) -> set[str]:
     return set(_read_json(user, "dismissed.json", []))
 
 
+# ---------- reminders already sent (so nobody gets the same text twice) ----------
+
+def sent_reminders(user: str) -> set[str]:
+    """Keys like '<deal_id>:start:2026-11-23' (reminders.reminder_key)."""
+    return set(_read_json(user, "reminders_sent.json", []))
+
+
+def mark_reminder_sent(user: str, key: str) -> None:
+    _put(user, "reminders_sent.json", json.dumps(sorted(sent_reminders(user) | {key})))
+
+
 # ---------- subscribe link ----------
 
 def feed_token(user: str) -> str:
