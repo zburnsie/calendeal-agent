@@ -38,10 +38,8 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install (CPU-only PyTorch keeps this fast)
-        run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt
+      - name: Install
+        run: pip install -r requirements.txt psutil
 
       - name: Key is set (prints its length, never the value)
         run: |
@@ -57,6 +55,15 @@ jobs:
       - name: Profile checks with the LLM rerank
         if: always()
         run: python scripts/try_profiles.py --llm --retriever embed
+
+      - name: Memory check (Render's free plan has 512 MB)
+        if: always()
+        continue-on-error: true
+        env:
+          MALLOC_ARENA_MAX: "2"   # fewer glibc memory pools: less memory on small Linux servers
+        run: |
+          /usr/bin/time -v python -m calendeal.vectorstore build 2>&1 | grep -E 'vectorstore|Maximum resident'   # same as Render's build step
+          python scripts/memory_check.py --limit 512
 
       - name: Live local deal search
         if: always() && (github.event_name == 'push' || inputs.local_search)

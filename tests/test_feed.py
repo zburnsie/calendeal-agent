@@ -13,6 +13,7 @@ from calendeal.sources import sample
 def tmp_users(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "USERS", tmp_path / "users")
     monkeypatch.delenv("CALENDEAL_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
 
 
 def client():

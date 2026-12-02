@@ -14,9 +14,9 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 1.3 | **Local deals for Provo/Utah** via agent web search, limited by location/radius | 🟡 | Tuned 12-01: retries + offer filter → ~5 real deals per run (DeepSeek). Food and grocery still thin; free search (ddgs) is flaky. Next: Tavily search API and/or Kroger API (Smith's); radius filter |
 | 1.4 | One-week **snapshot** ("mega scrape") saved to `data/snapshots/` | 🟡 | `python -m calendeal.main snapshot` |
 | 1.5 | **Middleware**: drop expired deals + check every link with **VirusTotal**, run once per snapshot, within free API limits | 🟡 | `calendeal/middleware.py` |
-| 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | ✅ | `calendeal/matcher.py`; embed + LLM rerank pass every `try_profiles` check (12-01) |
+| 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | ✅ | `calendeal/vectorstore.py`: persistent Chroma index, all-MiniLM-L6-v2 via ONNX (no PyTorch); embed + LLM rerank pass every check |
 | 1.7 | **RAG chat agent** (single agent) that answers from the deal store and can add to the calendar | ✅ local | `calendeal/agent.py`; works live on local Qwen incl. Approve/Reject (12-01). One DeepSeek run still to do before the demo |
-| 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | ✅ | Private **subscribe link** per user (`calendeal/feed.py`, D20): one tap for Apple or Google, then it updates itself. `.ics` download kept as a fallback. Google can only subscribe once the app is online |
+| 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | 🟡 **verify** | Private **subscribe link** per user (`calendeal/feed.py`, D20); `.ics` download as a fallback. Built and unit-tested, but **never tested in a real Google/Apple calendar**: needs the app online (Render). Checklist: `HANDOFF.md` top entry, step 0 |
 | 1.9 | **Intake**: category checkboxes + free-text notes → `UserProfile` | ✅ | App "Start" tab |
 | 1.10 | **Web app, mobile-friendly**: intake, deal list, calendar link, chat | ✅ v1 | `app/app.py` (Gradio). Polish welcome |
 | 1.11 | **2–3 demo profiles** that get visibly different results | ✅ | `profiles/` |
@@ -36,13 +36,16 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 2.7 | "What we learned about you" editable profile page | ✅ | Top of "This week"; edit on Start |
 | 2.8 | Agent gets its **own inbox** and signs up for store promo emails, then reads them as a source | ⬜ | Phase-2 idea from the meeting |
 | 2.9 | Facebook group / community deal sources (public only) | ⬜ | Check terms first |
+| 2.10 | **Improve the agentic workflow** (Phase 2): weekly autonomous run, multi-step plans, learning from approvals/removals | ⬜ **next** | Olivia's ask, 12-01. Plan in `HANDOFF.md` top entry → "Next person: start here" |
+| 2.11 | **Email reminders** for deals on your CalenDeal calendar (opt-in) | ⬜ **next** | Moved up from Tier 3.2 (Olivia, 12-01). Email first |
+| 2.12 | **Text (SMS) reminders** (opt-in) | ⬜ **next** | Moved up from Tier 3.2. Costs money per text and US texting needs carrier registration: check before promising it |
 
 ## Tier 3 — nice to have
 
 | # | Item | Notes |
 |---|---|---|
 | 3.1 | **Photo of a paper coupon** (mailers like Cafe Rio) → read it with a vision model → add to calendar | |
-| 3.2 | Text / email reminders | Calendar is the priority |
+| 3.2 | ~~Text / email reminders~~ | Moved to Tier 2 (2.11, 2.12) on 12-01 |
 | 3.3 | Route planning to hit several deals in one trip | |
 | 3.4 | AI promo-code autofill at checkout (like a password manager) | |
 | 3.5 | Chrome extension / native mobile app | |

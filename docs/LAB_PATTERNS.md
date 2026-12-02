@@ -4,7 +4,7 @@ The team uploaded our class labs as the model for how to write code here. This m
 
 | Lab | Pattern | In CalenDeal |
 |---|---|---|
-| Lab 1: Semantic search (`semanticSearch.py`, `createChromadb.py`, `jobSearch.py`) | `SentenceTransformer("all-MiniLM-L6-v2")`, Chroma collection with `SentenceTransformerEmbeddingFunction` | `matcher._embed_scores()` (Chroma + MiniLM, cosine). TF-IDF fallback when not installed |
+| Lab 1: Semantic search (`semanticSearch.py`, `createChromadb.py`, `jobSearch.py`) | `SentenceTransformer("all-MiniLM-L6-v2")`, Chroma collection with `SentenceTransformerEmbeddingFunction` | `calendeal/vectorstore.py`: a persistent Chroma collection of deals (cosine), each embedded once by `deal_id`. Same all-MiniLM-L6-v2 model, through Chroma's built-in ONNX version instead of `SentenceTransformer` (no PyTorch, fits a 512 MB server; identical scores). TF-IDF fallback without chromadb |
 | Lab 2: RAG chatbot (`musicChatbot.py`, `gradioMusicChatbot.py`, `embedMusicChunks.py`) | Retrieve from Chroma → prompt → LLM; Gradio `Blocks` + `Chatbot` | `agent.py` `search_deals` tool (retrieval) + the agent's reply (generation); `app/app.py` Gradio UI |
 | Lab 2 + LangSmith (`musicChatbotPydanticLangsmith.py`) | `with_structured_output(PydanticModel)`; LangSmith env vars for tracing | `matcher.Picks`, `local_search.FoundDeals`; LangSmith vars in `.env.example` |
 | Lab 4 ext: Structured output (`script1Baseline.py` → `script4HybridRecovery.py`) | Pydantic schema + **bounded** retry instead of trusting the prompt | `llm.structured()` (max 3 tries, returns `None` on failure, caller falls back) |
