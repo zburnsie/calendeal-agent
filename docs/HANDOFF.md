@@ -14,6 +14,14 @@ Template:
 
 ---
 
+## 2026-12-01 — Zach (+ Claude) — branch `zach/ui-restyle`
+**Did:** Styling only, no logic changes. New "bold & playful" look in `app/app.py`: cream background, ink outlines with chunky offset shadows, electric blue for actions, yellow for savings/codes/selected chips, coral for "ends soon". Bricolage Grotesque headings + Inter body. New header with logo, pill tabs, cleaner form labels, restyled chat bubbles and example chips, Gradio footer hidden. Deal cards now show the store, an "Ends today / tomorrow / Sun Dec 6" pill, a "% OFF" sticker when the title has a percentage, the promo code as a ticket, and a "Get deal →" button. Colors are forced the same in dark mode. Tests for the card pieces in `tests/test_ui.py`. 65 tests.
+**Left / next:** Check it on a real phone. Optional: a "Starts…" style for upcoming deals, and a matching look for the Calendar tab's event list.
+**Broken or unsure:** Uses Gradio's internal class names (`.message.user`, `.gallery-item`, `button[role=tab]`) for chat and tabs; a Gradio upgrade could undo those bits of styling (nothing breaks, it just looks plainer).
+**Files touched:** `app/app.py` (THEME, CSS, header, `card()`), `tests/test_ui.py` (new), `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 — Zach (+ Claude) — branch `zach/dealnews-in-app`
 **Did:** The app's live-source fallback (used when there's no snapshot) now includes `dealnews` too; it was still `sample,slickdeals,local_search`. Same default in `.env.example`.
 **Left / next:** Take a fresh snapshot so the app uses one: `python -m calendeal.main snapshot` (runs every source, DealNews included).

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -40,34 +41,149 @@ CATEGORY_LABELS = {
 LABEL_TO_CAT = {v: k for k, v in CATEGORY_LABELS.items()}
 DEMO_PROFILES = {p.stem: p for p in sorted((ROOT / "profiles").glob("*.json"))}
 
-# Inter for all text (clean, professional); system fonts as fallback if Google Fonts can't load.
-THEME = gr.themes.Soft(
-    font=[gr.themes.GoogleFont("Inter"), "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
-    font_mono=[gr.themes.GoogleFont("IBM Plex Mono"), "ui-monospace", "Menlo", "monospace"],
-)
+# ---------- look & feel (styling only) ----------
+# Bold & playful: cream paper, ink outlines with a chunky offset shadow, electric blue for actions,
+# sunny yellow for savings and promo codes, coral for "ends soon". Bricolage Grotesque for headings,
+# Inter for everything else. The same colors are forced in dark mode so the app looks the same on every phone.
+INK, PAPER, BLUE, SKY, SUN, CORAL = "#17182B", "#FFF8EC", "#3D5AFE", "#E3E9FF", "#FFD23F", "#FF6B5B"
 
+
+def _theme() -> gr.themes.Base:
+    t = gr.themes.Base(
+        primary_hue=gr.themes.colors.blue, neutral_hue=gr.themes.colors.slate,
+        radius_size=gr.themes.sizes.radius_lg,
+        font=[gr.themes.GoogleFont("Inter"), "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        font_mono=[gr.themes.GoogleFont("IBM Plex Mono"), "ui-monospace", "Menlo", "monospace"],
+    )
+    look = dict(
+        body_background_fill=PAPER, body_text_color=INK, background_fill_primary="#FFFFFF",
+        background_fill_secondary=PAPER, border_color_primary=INK, color_accent=BLUE, color_accent_soft=SKY,
+        block_background_fill="#FFFFFF", block_border_color=INK, block_border_width="2px", block_radius="18px",
+        block_shadow=f"3px 3px 0 {INK}", block_label_background_fill="transparent", block_label_text_color=INK,
+        block_label_text_weight="700", block_label_border_width="0px", block_label_shadow="none", block_title_text_color=INK, block_title_text_weight="700",
+        input_background_fill="#FFFFFF", input_border_color=INK, input_border_width="2px",
+        input_border_color_focus=BLUE, input_shadow="none", input_shadow_focus=f"0 0 0 3px {SKY}",
+        checkbox_label_background_fill="#FFFFFF", checkbox_label_background_fill_hover=SKY,
+        checkbox_label_background_fill_selected=SUN, checkbox_label_border_color=INK,
+        checkbox_label_border_color_selected=INK, checkbox_label_border_width="2px",
+        checkbox_label_text_color=INK, checkbox_label_text_color_selected=INK, checkbox_label_text_weight="600",
+        checkbox_background_color_selected=INK, checkbox_border_color_selected=INK,
+        button_primary_background_fill=BLUE, button_primary_background_fill_hover="#2F49E0",
+        button_primary_text_color="#FFFFFF", button_primary_border_color=INK, button_primary_shadow=f"3px 3px 0 {INK}",
+        button_secondary_background_fill="#FFFFFF", button_secondary_background_fill_hover=SKY,
+        button_secondary_text_color=INK, button_secondary_border_color=INK, button_secondary_shadow=f"3px 3px 0 {INK}",
+        button_border_width="2px", button_large_text_weight="800", slider_color=BLUE, loader_color=BLUE,
+        link_text_color=BLUE, link_text_color_visited=BLUE,
+    )
+    # same values in dark mode (Gradio follows the phone's dark setting otherwise)
+    t.set(**look, **{f"{k}_dark": v for k, v in look.items() if hasattr(t, f"{k}_dark")})
+    return t
+
+
+THEME = _theme()
+
+# Colors come from the constants above; the rest is plain CSS (no Python formatting, so % is safe to use).
+CSS_VARS = (f":root {{--ink: {INK}; --paper: {PAPER}; --blue: {BLUE}; --sky: {SKY}; --sun: {SUN}; --coral: {CORAL};\n"
+            "       --display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;}\n")
 CSS = """
-.gradio-container {max-width: 520px !important; margin: 0 auto !important;
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap');
+""" + CSS_VARS + """
+.gradio-container {max-width: 520px !important; margin: 0 auto !important; background: var(--paper) !important;
                    font-feature-settings: "cv11", "ss01"; letter-spacing: -0.005em;}
-.deal {border: 1px solid var(--border-color-primary); border-radius: 14px; padding: 12px 14px; margin: 8px 0;
-       background: var(--background-fill-secondary);}
-.deal h4 {margin: 0 0 4px 0; font-size: 1.05em;}
-.deal .meta {opacity: .75; font-size: .88em;}
-.deal .why {margin-top: 6px; font-style: italic;}
-.badge {display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .8em; margin: 6px 6px 0 0;
-        background: var(--color-accent-soft); }
-.badge.warn {background: #fde68a; color: #78350f;}
-.empty {opacity: .7; text-align: center; padding: 18px;}
-.sub {border: 1px solid var(--border-color-primary); border-radius: 14px; padding: 12px 14px; margin: 8px 0;}
-.sub .subbtn {display: block; text-align: center; padding: 10px; margin: 6px 0; border-radius: 10px;
-              background: var(--button-primary-background-fill); color: var(--button-primary-text-color) !important;
-              text-decoration: none; font-weight: 600;}
+footer {display: none !important;}
+
+/* header */
+.brand {display: flex; align-items: center; gap: 14px; padding: 6px 2px 2px;}
+.brand .logo {flex: none; width: 56px; height: 56px; transform: rotate(-6deg);}
+.brand h1 {font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; margin: 0; color: var(--ink);
+           letter-spacing: -0.03em;}
+.brand h1 span {background: var(--sun); padding: 0 6px; border-radius: 8px; border: 2px solid var(--ink);
+                display: inline-block; transform: rotate(2deg); margin-left: 2px;}
+.brand p {margin: 6px 0 0; font-size: 15px; color: var(--ink); opacity: .8;}
+.block.status {opacity: .6;}
+.block.status p {font-size: 12px !important; margin: 0 !important;}
+/* Gradio's text blocks clip glyphs at their left edge with this theme */
+.block.hide-container {overflow: visible !important;}
+
+/* tabs: chunky segmented bar */
+.tab-container {gap: 5px; border: none !important; padding: 4px 4px 10px 2px; overflow: visible !important;}
+.tab-wrapper, .tab-container {overflow: visible !important;}
+.tab-container::after {display: none !important;}
+button[role="tab"] {border: 2px solid var(--ink) !important; border-radius: 999px !important; padding: 7px 11px !important;
+                    height: auto !important; line-height: 1.1 !important;
+                    font-weight: 700 !important; font-size: 14px !important; background: #fff !important; color: var(--ink) !important;}
+button[role="tab"].selected {background: var(--blue) !important; color: #fff !important; box-shadow: 2px 2px 0 var(--ink);}
+button[role="tab"].selected::after {display: none !important;}
+
+/* form */
+span[data-testid="block-info"] {font-family: var(--display); font-weight: 800 !important; font-size: 15px !important;
+                                letter-spacing: -0.01em;}
+button.primary, button.secondary {transition: transform .08s, box-shadow .08s;}
+button.primary:active, button.secondary:active {transform: translate(3px, 3px); box-shadow: none !important;}
+button.lg {font-family: var(--display); font-size: 17px !important;}
+
+/* deal cards */
+.deal {position: relative; background: #fff; border: 2px solid var(--ink); border-radius: 18px;
+       box-shadow: 4px 4px 0 var(--ink); padding: 14px 16px 14px; margin: 14px 2px;}
+.deal .top {display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;}
+.deal .store {font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; opacity: .7;}
+.deal .ends {font-size: 12px; font-weight: 700; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 9px;
+             background: var(--sky); white-space: nowrap;}
+.deal .ends.soon {background: var(--coral); color: #fff;}
+.deal h4 {font-family: var(--display); font-weight: 800; font-size: 19px; line-height: 1.2; margin: 0 0 6px;
+          letter-spacing: -0.015em; padding-right: 72px;}
+.deal .save {position: absolute; top: 38px; right: 12px; width: 58px; height: 58px; border-radius: 50%;
+             background: var(--sun); border: 2px solid var(--ink); display: flex; flex-direction: column; align-items: center;
+             justify-content: center; box-shadow: 2px 2px 0 var(--ink);
+             text-align: center; font-family: var(--display); font-weight: 800; font-size: 15px; line-height: .95;
+             transform: rotate(10deg);}
+.deal .save small {display: block; font-size: 10px; letter-spacing: .05em;}
+.deal .desc {font-size: 14px; opacity: .8; margin: 0 0 8px;}
+.deal .why {background: var(--sky); border-radius: 12px; padding: 8px 10px; font-size: 14px; margin: 0 0 10px;}
+.deal .why b {font-family: var(--display);}
+.deal .foot {display: flex; flex-wrap: wrap; align-items: center; gap: 6px;}
+.deal .code {font-family: var(--font-mono, monospace); font-weight: 600; font-size: 13px; background: var(--sun);
+             border: 2px dashed var(--ink); border-radius: 8px; padding: 2px 8px;}
+.deal .tag {font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--paper);
+            border: 1px solid rgba(23,24,43,.25);}
+.deal .go {margin-left: auto; font-weight: 800; font-size: 14px; color: #fff !important; background: var(--blue);
+           border: 2px solid var(--ink); border-radius: 999px; padding: 4px 12px; text-decoration: none !important;
+           box-shadow: 2px 2px 0 var(--ink);}
+.deal .warn {display: block; margin-top: 8px; font-size: 12px; opacity: .6;}
+.empty {text-align: center; padding: 28px 18px; border: 2px dashed var(--ink); border-radius: 18px; opacity: .75;}
+
+/* calendar subscribe box */
+.sub {background: #fff; border: 2px solid var(--ink); border-radius: 18px; box-shadow: 4px 4px 0 var(--ink);
+      padding: 14px 16px; margin: 10px 2px;}
+.sub .subbtn {display: block; text-align: center; padding: 10px; margin: 8px 0; border-radius: 999px; border: 2px solid var(--ink);
+              background: var(--blue); color: #fff !important; text-decoration: none; font-weight: 800; box-shadow: 2px 2px 0 var(--ink);}
 .sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
-/* keep all 4 tabs on one row at phone width */
-.tab-container button {padding: 0 10px !important; font-size: 14px !important;}
+
+/* chat */
+.bubble-wrap {margin-top: 40px !important; height: calc(100% - 40px) !important;}  /* keep the first bubble clear of the chat's title */
+.message.user, .message.bot {border: 2px solid var(--ink) !important; border-radius: 18px !important;
+                             box-shadow: 2px 2px 0 var(--ink); overflow: hidden;}
+.message.user .message, .message.bot .message {border: 0 !important; box-shadow: none !important; background: transparent !important;}
+.message.user {background: var(--blue) !important;}
+.message.user * {color: #fff !important;}
+.message.bot {background: #fff !important;}
+.gallery-item {border: 2px solid var(--ink) !important; border-radius: 999px !important; background: #fff !important;
+               font-weight: 600; box-shadow: 2px 2px 0 var(--ink);}
+.gallery-item:hover {background: var(--sun) !important;}
 """
+
+BRAND = f"""<div class="brand">
+  <svg class="logo" viewBox="0 0 56 56" role="img" aria-label="CalenDeal logo">
+    <rect x="3" y="7" width="50" height="46" rx="12" fill="#fff" stroke="{INK}" stroke-width="3"/>
+    <path d="M3 19a12 12 0 0 1 12-12h26a12 12 0 0 1 12 12v3H3z" fill="{BLUE}" stroke="{INK}" stroke-width="3"/>
+    <rect x="15" y="2" width="5" height="11" rx="2.5" fill="{INK}"/><rect x="36" y="2" width="5" height="11" rx="2.5" fill="{INK}"/>
+    <circle cx="28" cy="37" r="10" fill="{SUN}" stroke="{INK}" stroke-width="3"/>
+    <text x="28" y="41.5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="13" fill="{INK}">%</text>
+  </svg>
+  <div><h1>Calen<span>Deal</span></h1><p>Save on what you already buy. Deals that fit you, on your calendar.</p></div>
+</div>"""
 
 
 # ---------- data ----------
@@ -96,19 +212,36 @@ POOL, POOL_NOTE = load_pool()
 
 # ---------- rendering ----------
 
+SAVE_PCT_RE = re.compile(r"(\d{1,2})%\s*off", re.I)
+
+
+def _ends(d: Deal) -> tuple[str, bool]:
+    """Short 'ends' label for a card, and whether it's ending soon (today/tomorrow)."""
+    t = today() or date.today()
+    if d.start > t:
+        return f"Starts {d.start:%a %b} {d.start.day}", False
+    days = (d.end - t).days
+    if days <= 0:
+        return "Ends today", True
+    if days == 1:
+        return "Ends tomorrow", True
+    return f"Ends {d.end:%a %b} {d.end.day}", False
+
+
 def card(d: Deal) -> str:
     e = html.escape
-    when = f"{d.start:%a %b %d}" + (f" – {d.end:%a %b %d}" if d.end != d.start else "")
-    badges = [f'<span class="badge">{e(d.category or "deal")}</span>', f'<span class="badge">{e(d.channel)}</span>']
-    if d.promo_code:
-        badges.append(f'<span class="badge">code <b>{e(d.promo_code)}</b></span>')
-    if d.url and d.link_safe is None:
-        badges.append('<span class="badge warn">link not checked</span>')
-    link = f' · <a href="{e(d.url)}" target="_blank" rel="noopener">open</a>' if d.url else ""
-    why = f'<div class="why">Why you: {e(d.reason)}</div>' if d.reason else ""
-    desc = f"<div>{e(d.description[:180])}</div>" if d.description else ""
-    return (f'<div class="deal"><h4>{e(d.title)}</h4><div class="meta">{e(d.store)} · {when}{link}</div>'
-            f'{desc}{why}{"".join(badges)}</div>')
+    ends, soon = _ends(d)
+    pcts = [int(p) for p in SAVE_PCT_RE.findall(d.title)]
+    save = f'<div class="save" aria-hidden="true">{max(pcts)}%<small>OFF</small></div>' if pcts else ""
+    tags = "".join(f'<span class="tag">{e(t)}</span>' for t in (d.category or "deal", d.channel) if t)
+    code = f'<span class="code">{e(d.promo_code)}</span>' if d.promo_code else ""
+    link = f'<a class="go" href="{e(d.url)}" target="_blank" rel="noopener">Get deal →</a>' if d.url else ""
+    warn = '<span class="warn">⚠ Link not safety-checked yet</span>' if d.url and d.link_safe is None else ""
+    why = f'<div class="why"><b>Why you:</b> {e(d.reason)}</div>' if d.reason else ""
+    desc = f'<p class="desc">{e(d.description[:180])}</p>' if d.description else ""
+    return (f'<div class="deal"><div class="top"><span class="store">{e(d.store)}</span>'
+            f'<span class="ends{" soon" if soon else ""}">{ends}</span></div>{save}'
+            f'<h4>{e(d.title)}</h4>{desc}{why}<div class="foot">{code}{tags}{link}</div>{warn}</div>')
 
 
 def cards(deals: list[Deal], empty: str) -> str:
@@ -299,9 +432,9 @@ def decide(session: dict, approve: bool, history: list):
 def build() -> gr.Blocks:
     with gr.Blocks(title="CalenDeal") as demo:
         session = gr.State(None)
-        gr.Markdown("## 📅 CalenDeal\nSave on what you already buy. Deals that fit you, on your calendar.")
+        gr.HTML(BRAND)
         llm_note = f"LLM: `{llm.model_name()}`" if llm.available() else "LLM: off (no key; using search only)"
-        gr.Markdown(f"<small>{POOL_NOTE} · {llm_note}</small>")
+        gr.Markdown(f"<small>{POOL_NOTE} · {llm_note}</small>", elem_classes="status")
 
         with gr.Tabs() as tabs:
             with gr.Tab("Start", id="start"):
