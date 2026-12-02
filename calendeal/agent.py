@@ -28,6 +28,7 @@ from langgraph.types import Command
 
 from calendeal import llm, matcher, store
 from calendeal.models import Deal, UserProfile
+from calendeal.tracing import step
 
 SYSTEM_PROMPT = """You are CalenDeal, a deal assistant for a college student in {location}.
 Your job: help them save money on things they ALREADY buy, and put the deals they want on their
@@ -194,7 +195,14 @@ class CalenDealAgent:
     # ----- running it -----
     @property
     def config(self) -> dict:
-        return {"configurable": {"thread_id": self.thread_id}}
+        # run_name + metadata label the agent in LangSmith traces (no effect when tracing is off).
+        # LangSmith groups runs that share metadata["thread_id"] into one conversation thread.
+        return {
+            "configurable": {"thread_id": self.thread_id},
+            "run_name": "CalenDeal agent",
+            "metadata": {"thread_id": self.thread_id, "hitl_mode": self.profile.hitl_mode,
+                         "llm": llm.model_name()},
+        }
 
     def _result(self, result: dict) -> dict:
         """{'reply': str, 'pending': [deals awaiting approval] | None}"""
@@ -232,6 +240,7 @@ class CalenDealAgent:
             out["reply"] = FALLBACK_REPLY
         return out
 
+    @step("chat turn")
     def chat(self, message: str) -> dict:
         if self.graph is None:
             # No LLM key: still useful. Plain semantic search, no generation.
@@ -240,6 +249,7 @@ class CalenDealAgent:
                     "pending": None}
         return self._run({"messages": [{"role": "user", "content": message}]})
 
+    @step("approve / reject")
     def decide(self, approve: bool, reason: str = "") -> dict:
         decision = {"type": "approve"} if approve else {"type": "reject", "message": reason or "User said no."}
         decisions = [decision] * getattr(self, "_n_pending", 1)  # one decision per paused tool call

@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-01 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
+
+**Did:** LangSmith tracing that shows the whole pipeline. `calendeal/tracing.py` adds named steps (`weekly picks`, `semantic search`, `filter deals`, `rerank with LLM`, `fetch: <source>`, `local search`, `VirusTotal link check`, `chat turn`, `approve / reject`) with summarized inputs (deal counts + titles, no profile notes). The agent run is named `CalenDeal agent` with `thread_id`/`hitl_mode`/`llm` metadata; structured calls are named `LLM: <Schema>`. Tests force tracing off (`tests/conftest.py`). Live check on DeepSeek with tracing: 13/13; numbers in `EVALUATION.md`. 79 tests.
+
+**Left / next:** Tier 1.12 comparison runs (TF-IDF vs. embed vs. + rerank vs. local Qwen) as a LangSmith dataset/experiments. To see traces yourself, add your own LangSmith key to `.env` (`EVALUATION.md` → "Tracing with LangSmith"). Optional: add a `LANGSMITH_API_KEY` secret to the Live LLM check workflow and Render.
+
+**Broken or unsure:** Nothing known. Traces include full prompts (profile details), so trace demo profiles only (`GUARDRAILS.md`).
+
+**Files touched:** `calendeal/tracing.py` (new), `calendeal/agent.py`, `calendeal/llm.py`, `calendeal/matcher.py`, `calendeal/middleware.py`, `calendeal/sources/__init__.py`, `calendeal/sources/local_search.py`, `tests/conftest.py` (new), `tests/test_tracing.py` (new), `tests/fakes.py`, `docs/EVALUATION.md`, `docs/GUARDRAILS.md`, `docs/ARCHITECTURE.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 (late night) — Olivia (+ Claude) — branch `olivia/render-chroma`
 
 **Did:** Ready to deploy on **Render's free plan** (D22): `render.yaml` + step-by-step `docs/DEPLOY.md`. To fit Render's 512 MB: the semantic search now uses a **persistent Chroma deal index** (`calendeal/vectorstore.py`) on Chroma's built-in all-MiniLM-L6-v2 (ONNX, **no PyTorch**; identical scores), embedding a few deals at a time, built during Render's build step. Peak memory went from ~677–826 MB to ~460 MB (Mac) / ~495 MB (Linux, before the build-step change). User data (profiles, calendars, subscribe links) goes to **Postgres** when `DATABASE_URL` is set, because Render's free disk is wiped on restart; tested against a real local Postgres (restart + dropped connection). Committed a real-deals-only snapshot (45: 25 Slickdeals + 20 local via Tavily). Confirmed both GitHub secrets work in the Live LLM check (DeepSeek 13/13, Tavily 12 searches → 14 local deals). 65 tests.

@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from calendeal.models import Deal
+from calendeal.tracing import step
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "data" / "link_cache.json"
@@ -66,6 +67,7 @@ def _vt_lookup(url: str, key: str) -> bool | None:
     return (stats.get("malicious", 0) + stats.get("suspicious", 0)) == 0
 
 
+@step("VirusTotal link check")
 def check_links(deals: list[Deal], key: str | None = None, sleep=time.sleep) -> list[Deal]:
     """Set deal.link_safe for every deal with a URL. Throttled to the free tier; uses and updates the cache."""
     key = key or os.getenv("VIRUSTOTAL_API_KEY")
@@ -104,6 +106,7 @@ def check_links(deals: list[Deal], key: str | None = None, sleep=time.sleep) -> 
     return deals
 
 
+@step("safety filters")
 def clean(deals: list[Deal], today: date | None = None) -> list[Deal]:
     """The checks that run on every match: invalid, expired, flagged links (from cache)."""
     deals = filter_expired(filter_invalid(deals), today)
