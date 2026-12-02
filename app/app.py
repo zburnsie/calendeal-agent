@@ -152,6 +152,21 @@ button.lg {font-family: var(--display); font-size: 17px !important;}
 .deal .warn {display: block; margin-top: 8px; font-size: 12px; opacity: .6;}
 .empty {text-align: center; padding: 28px 18px; border: 2px dashed var(--ink); border-radius: 18px; opacity: .75;}
 
+/* busy buttons: dimmed, no press shadow, a little spinner */
+button:disabled {opacity: .75; cursor: progress !important; box-shadow: none !important; transform: translate(3px, 3px);}
+button.primary:disabled::before {content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px;
+  vertical-align: -2px; border: 2.5px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%;
+  animation: cd-spin .8s linear infinite;}
+@keyframes cd-spin {to {transform: rotate(360deg);}}
+
+/* "step 1" subscribe card at the top of This week */
+.sub.step {position: relative; padding-left: 52px; background: var(--sky);}
+.sub.step .stepno {position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--sun); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center;
+  font-family: var(--display); font-weight: 800;}
+.sub.step .subrow {display: flex; gap: 8px;}
+.sub.step .subrow .subbtn {flex: 1; margin: 8px 0 4px;}
+
 /* calendar subscribe box */
 .sub {background: #fff; border: 2px solid var(--ink); border-radius: 18px; box-shadow: 4px 4px 0 var(--ink);
       padding: 14px 16px; margin: 10px 2px;}
@@ -208,6 +223,25 @@ def load_pool() -> tuple[list[Deal], str]:
 
 
 POOL, POOL_NOTE = load_pool()
+# The team-facing details (source, model) go to the server log; users see status_note() instead.
+print(f"[calendeal] {POOL_NOTE} · LLM: {llm.model_name() if llm.available() else 'off (no key; search only)'}")
+
+
+def status_note() -> str:
+    """Short line under the header: how many deals and how fresh. Only mentions the AI if it's off."""
+    m = re.search(r"snapshot (\d{4}-\d{2}-\d{2})", POOL_NOTE)
+    fresh = f"updated {date.fromisoformat(m.group(1)):%b} {date.fromisoformat(m.group(1)).day}" if m else "live"
+    off = "" if llm.available() else " · search-only mode"
+    return f"{len(POOL)} deals · {fresh}{off}"
+
+
+def busy(label: str):
+    """Button look while something runs: says what's happening and can't be clicked twice."""
+    return lambda: gr.update(value=label, interactive=False)
+
+
+def idle(label: str):
+    return lambda: gr.update(value=label, interactive=True)
 
 
 # ---------- rendering ----------
@@ -310,13 +344,19 @@ def build_session(p: UserProfile) -> dict:
 
 
 def find_deals(session: dict):
+    session["picks"] = matcher.match(POOL, session["profile"], today=today())
+    return week_view(session)
+
+
+def week_view(session: dict):
+    """Draw This week from the picks already in the session (no new search)."""
     p: UserProfile = session["profile"]
-    picks = matcher.match(POOL, p, today=today())
-    session["picks"] = picks
+    picks = session["picks"]
     added_note = ""
     if p.hitl_mode == "auto":
         added = store.add(p.name, picks, limit=p.max_deals_per_week)
-        added_note = f"✅ Added {len(added)} new deal(s) to your calendar automatically."
+        added_note = (f"✅ Added {len(added)} new deal(s) to your CalenDeal calendar automatically. "
+                      "They show up on your phone once you've subscribed above.")
         choices = gr.update(choices=[], value=[], visible=False)
         add_btn = gr.update(visible=False)
     else:
@@ -352,16 +392,28 @@ def add_selected(session: dict, ids: list[str]):
     p = session["profile"]
     chosen = [d for d in session["picks"] if d.deal_id in set(ids or [])]
     added = store.add(p.name, chosen, limit=p.max_deals_per_week)
-    picks_html, choices, add_btn, _ = find_deals(session)
-    return (picks_html, choices, add_btn, f"✅ Added {len(added)} deal(s) to your calendar.", *calendar_view(session))
+    picks_html, choices, add_btn, _ = week_view(session)  # same picks, no new search, so it's instant
+    note = (f"✅ Added {len(added)} deal(s) to your CalenDeal calendar. If you've subscribed (top of this page), "
+            "they'll show up on your phone on their own: Apple checks about hourly, Google can take a few hours.")
+    return (picks_html, choices, add_btn, note, *calendar_view(session))
 
 
-def subscribe_box(session: dict) -> str:
-    """One-tap subscribe links (calendeal/feed.py). Subscribing once keeps the calendar up to date."""
+def subscribe_box(session: dict, compact: bool = False) -> str:
+    """One-tap subscribe links (calendeal/feed.py). Subscribing once keeps the calendar up to date.
+
+    compact=True is the short "step 1" card at the top of This week, so people subscribe before adding deals.
+    """
     if not session:
-        return '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
+        return "" if compact else '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
     e = html.escape
     lk = feed.links(session["profile"].name, session.get("base_url") or feed.public_base())
+    if compact:
+        google = (f'<a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Google Calendar</a>'
+                  if lk["public"] else "")
+        return ('<div class="sub step"><span class="stepno">1</span><b>Connect your phone calendar first</b>'
+                '<p class="meta">One time. Every deal you add below then shows up there by itself.</p>'
+                f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">Apple Calendar</a>{google}</div>'
+                '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
     local_note = "" if lk["public"] else (
         '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
         "computer can subscribe now; Google Calendar needs the app online (e.g. Hugging Face) first.</p>")
@@ -433,8 +485,7 @@ def build() -> gr.Blocks:
     with gr.Blocks(title="CalenDeal") as demo:
         session = gr.State(None)
         gr.HTML(BRAND)
-        llm_note = f"LLM: `{llm.model_name()}`" if llm.available() else "LLM: off (no key; using search only)"
-        gr.Markdown(f"<small>{POOL_NOTE} · {llm_note}</small>", elem_classes="status")
+        gr.Markdown(f"<small>{status_note()}</small>", elem_classes="status")
 
         with gr.Tabs() as tabs:
             with gr.Tab("Start", id="start"):
@@ -456,10 +507,11 @@ def build() -> gr.Blocks:
                 go = gr.Button("Save & find my deals", variant="primary")
 
             with gr.Tab("This week", id="week"):
+                week_sub = gr.HTML()
                 about = gr.Markdown("Fill out **Start** first.")
                 picks_html = gr.HTML()
                 pick_choices = gr.CheckboxGroup(label="Add to my calendar", visible=False)
-                add_btn = gr.Button("Add selected to calendar", variant="primary", visible=False)
+                add_btn = gr.Button("Add selected to my calendar", variant="primary", visible=False)
                 week_note = gr.Markdown()
                 refresh = gr.Button("Refresh picks")
 
@@ -485,13 +537,20 @@ def build() -> gr.Blocks:
 
         form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit]
         existing.change(load_existing, existing, form)
-        go.click(save_and_find, form,
-                 [session, about, picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html,
-                  bot, approve_row, tabs])
-        add_btn.click(add_selected, [session, pick_choices],
-                      [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html])
-        refresh.click(lambda s: find_deals(s) if s else (gr.update(),) * 4, session,
-                      [picks_html, pick_choices, add_btn, week_note])
+        go.click(busy("Finding your deals…"), None, go, queue=False).then(
+            save_and_find, form,
+            [session, about, picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html,
+             bot, approve_row, tabs]).then(
+            lambda s: subscribe_box(s, compact=True), session, week_sub).then(
+            idle("Save & find my deals"), None, go)
+        add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
+            add_selected, [session, pick_choices],
+            [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html]).then(
+            idle("Add selected to my calendar"), None, add_btn)
+        refresh.click(busy("Refreshing picks…"), None, refresh, queue=False).then(
+            lambda s: find_deals(s) if s else (gr.update(),) * 4, session,
+            [picks_html, pick_choices, add_btn, week_note]).then(
+            idle("Refresh picks"), None, refresh)
         remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
         msg.submit(chat, [session, msg, bot], [bot, msg, pending_html, approve_row])
         yes.click(lambda s, h: decide(s, True, h), [session, bot],
