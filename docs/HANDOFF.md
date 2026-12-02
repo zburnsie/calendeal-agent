@@ -23,7 +23,7 @@ Template:
 2. Team decision: run it every morning on a timer (GitHub Actions `schedule:` with `DATABASE_URL` + Twilio secrets), or keep running it by hand for the demo.
 3. Email reminders (2.11) can reuse `reminders.due()` / `message()` with an email sender.
 
-**Broken or unsure:** Never sent a real text yet. Texts only reach numbers verified in the Twilio trial, with Twilio's trial prefix. The "Load a saved profile" dropdown lets anyone load anyone's saved profile (existing behavior); phone numbers are kept out of the form for that reason.
+**Broken or unsure:** Real send tried 2026-12-02: the dry run worked (3 due, 3 held by the daily limit), but Twilio rejected every message with **error 572006**: trial accounts can now only send Twilio's preset template messages, not our own text. A real text needs an upgraded (paid) account, plus A2P 10DLC registration for US numbers. Fixed along the way: failed sends now count toward the 3/day limit (before, a rejecting account tried every deal). The "Load a saved profile" dropdown lets anyone load anyone's saved profile (existing behavior); phone numbers are kept out of the form for that reason.
 
 **Files touched:** `calendeal/reminders.py` (new), `scripts/send_reminders.py` (new), `calendeal/models.py`, `calendeal/store.py`, `calendeal/tracing.py`, `app/app.py`, `tests/test_reminders.py` (new), `tests/test_ui.py`, `.env.example`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
 

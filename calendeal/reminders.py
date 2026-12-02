@@ -174,8 +174,8 @@ def run(today: date, sender: Sender, users: list[str] | None = None) -> list[Res
                 status = "dry run" if dry else "sent"
                 if not dry:
                     store.mark_reminder_sent(p.name, key)
-                sent_today += 1
             except Exception as e:  # one failed text shouldn't stop the others
                 status = f"failed: {e}"
+            sent_today += 1  # failed tries count too, so a broken account can't burn through every deal
             results.append(Result(p.name, mask(to), deal.title, kind, status))
     return results

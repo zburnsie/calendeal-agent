@@ -198,3 +198,12 @@ def test_agent_still_has_no_messaging_tool():
     a = CalenDealAgent(UserProfile(name="x"), [], model=ScriptedModel(script=[]))
     names = [t.name for t in a._tools()]
     assert not any(w in n for n in names for w in ("send", "text", "sms", "message"))
+
+
+def test_failed_sends_still_count_toward_the_daily_limit():
+    # e.g. a Twilio trial that rejects every message: stop after MAX_PER_DAY tries, not one per deal
+    user(deals=[deal(f"D{i}") for i in range(MAX_PER_DAY + 3)])
+    out = run(MON, FakeSender(fail=True))
+    assert sum(r.status.startswith("failed") for r in out) == MAX_PER_DAY
+    assert sum("limit" in r.status for r in out) == 3
+    assert not store.sent_reminders("Rem")  # nothing marked sent, so it retries tomorrow
