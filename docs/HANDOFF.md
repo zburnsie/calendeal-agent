@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/eval-comparison`
+
+**Did:** Tier 1.12 comparison runs. `scripts/compare_runs.py` runs 4 settings (keywords → semantic → + checkboxes/store boost → + AI rerank) on one snapshot for the 3 demo profiles, with automatic metrics (category fit, variety, overlap, safety, time, tokens, cost) and a LangSmith trace per run × profile (tag `eval-comparison`). Ran it on the 12-01 snapshot: semantic search alone drifts (54% category fit vs. 81% for keywords); the checkboxes fix that; the AI rerank gives the most sensible picks with a "why you" line for ~$0.0004–0.0008 per profile. Data gap: 5 food / 3 grocery deals of 353. Results in `EVALUATION.md` and `docs/eval/2026-12-01/`. 101 tests.
+
+**Left / next:** Done: labels filled (Tessa, blind) and scored: relevance 82% keywords, 59% semantic, 91% + filters, 95% + AI rerank (in `EVALUATION.md`). Rerunning without `--force` keeps labels.
+
+**Broken or unsure:** Category fit is only a stand-in for relevance and is 100% by construction for runs 3–4. The SMS work is on a separate local branch (`tessa/sms-reminders`), not in this one.
+
+**Files touched:** `scripts/compare_runs.py` (new), `tests/test_compare_runs.py` (new), `docs/eval/2026-12-01/` (new: results.md, picks.json, labels.csv), `docs/EVALUATION.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
 
 **Did:** (1) **VirusTotal now runs right before a deal is added** to a calendar (D23): `middleware.check_before_add()` in the agent's `add_to_calendar`, the app's Add button, and auto-add. Flagged links are blocked with a message; unknown links are added as "not yet safety-checked". `add_to_calendar` also refuses ended deals given by id (it didn't before). (2) **`scripts/guardrail_check.py`**: 10 attacks on the real LLM (Reject/Approve, weekly limit, "buy it", "text my roommate", prompt injection in a deal, live VirusTotal block, flagged link, ended deal, invented local deals), each a scored LangSmith trace tagged `guardrail-check`. **10/10 held** on DeepSeek; details in `EVALUATION.md`. Tests can't reach VirusTotal or LangSmith (`tests/conftest.py`). 96 tests.
