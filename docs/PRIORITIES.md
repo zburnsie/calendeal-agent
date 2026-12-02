@@ -16,7 +16,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 1.5 | **Middleware**: drop expired deals + check every link with **VirusTotal**, run once per snapshot, within free API limits | 🟡 | `calendeal/middleware.py` |
 | 1.6 | **Semantic search** over deals (embeddings + Chroma, like Lab 1), with a TF-IDF fallback | ✅ | `calendeal/vectorstore.py`: persistent Chroma index, all-MiniLM-L6-v2 via ONNX (no PyTorch); embed + LLM rerank pass every check |
 | 1.7 | **RAG chat agent** (single agent) that answers from the deal store and can add to the calendar | ✅ local | `calendeal/agent.py`; works live on local Qwen incl. Approve/Reject (12-01). One DeepSeek run still to do before the demo |
-| 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | ✅ | Private **subscribe link** per user (`calendeal/feed.py`, D20): one tap for Apple or Google, then it updates itself. `.ics` download kept as a fallback. Google can only subscribe once the app is online |
+| 1.8 | **Calendar output that works on Apple and Google**: `.ics` file / subscribable feed | 🟡 **verify** | Private **subscribe link** per user (`calendeal/feed.py`, D20); `.ics` download as a fallback. Built and unit-tested, but **never tested in a real Google/Apple calendar**: needs the app online (Render). Checklist: `HANDOFF.md` top entry, step 0 |
 | 1.9 | **Intake**: category checkboxes + free-text notes → `UserProfile` | ✅ | App "Start" tab |
 | 1.10 | **Web app, mobile-friendly**: intake, deal list, calendar link, chat | ✅ v1 | `app/app.py` (Gradio). Polish welcome |
 | 1.11 | **2–3 demo profiles** that get visibly different results | ✅ | `profiles/` |
