@@ -18,11 +18,11 @@ Template:
 
 **Did:** Added time-bounded deal goals. Users can create them from the Monitoring tab or ask the chat agent to watch for a query, list/stop goals, and see snapshot matches. Goals and match history persist through the existing local-file/Postgres store. Matches can be explicitly added to the calendar through the existing VirusTotal gate. Added `python -m calendeal.main monitor` and a daily GitHub Actions workflow. The workflow fetches RSS deals, then runs a constrained LLM agent per active goal; if the snapshot has no clear fit, it can call one focused web search (Tavily when configured), at most once per goal every three days. That agent has no calendar-write or messaging tools.
 
-**Left / next:** Add the Render External Database URL as the GitHub Actions `DATABASE_URL` secret, then run the workflow manually once. The scheduled workflow only starts after merge to the default branch. Add focused tests for goal expiry, deduplication, persistence, matching, and calendar gating before merging.
+**Left / next:** Confirm Render deployed main commit `476ff37`; the repository notes that the Render service was not yet verified. Configure the GitHub Actions `DATABASE_URL`, `DEEPSEEK_API`, and `TAVILY_API_KEY` secrets, then run the monitoring workflow manually. Add focused tests for goal expiry, deduplication, persistence, agent search decisions, and calendar gating before relying on the feature.
 
 Deployment follow-up checklist for the next agent: [`DEPLOYMENT_HANDOFF.md`](DEPLOYMENT_HANDOFF.md).
 
-**Broken or unsure:** No tests were added or run in this session. Matches are shown the next time the user opens the Monitoring tab; there is no push/email/SMS alert. The scheduled workflow needs `DATABASE_URL` (Render's External Database URL), plus `DEEPSEEK_API` and `TAVILY_API_KEY` secrets.
+**Broken or unsure:** No tests were added or run for deal monitoring. Matches are shown the next time the user opens the Monitoring tab; there is no push/email/SMS alert. The scheduled workflow needs `DATABASE_URL` (Render's External Database URL), plus `DEEPSEEK_API` and `TAVILY_API_KEY` secrets. Reverting code will not remove records already saved in Postgres or undo API usage.
 
 **Files touched:** `.github/workflows/deal-monitoring.yml`, `README.md`, `app/app.py`, `calendeal/agent.py`, `calendeal/main.py`, `calendeal/monitoring.py` (new), `calendeal/sources/local_search.py`, `calendeal/store.py`, `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`, `docs/HANDOFF.md`, `docs/PRIORITIES.md`.
 

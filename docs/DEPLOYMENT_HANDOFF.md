@@ -1,13 +1,14 @@
 # Deal monitoring: deployment handoff
 
-For the next agent taking this feature through review and deployment. This file records the current
-state and the remaining work; it does not mean the feature has been deployed.
+For the next agent taking this feature through production verification. The feature is merged to
+`main`; this file records the remaining setup and validation. A merge does not prove that Render is
+connected or deployed.
 
 ## Current state
 
-- Local branch: `spencer/deal-monitoring`, based on `fa3e8a8` (`main` at the time this work started).
-- The branch has no configured upstream and the feature changes are currently uncommitted. Do not
-  assume the GitHub workflow or Render service can see them yet.
+- Feature commit: `6c561b7` on `spencer/deal-monitoring`.
+- Merge commit: `476ff37` on `main`, including the newer commits that had reached `origin/main`.
+- At the end of the merge, the local worktree was clean and `main` matched `origin/main`.
 - The Monitoring tab and chat tools can create, list, and stop saved goals. Goals and match history
   use the existing local-file/Postgres store.
 - `python -m calendeal.main monitor` checks active goals. With `--agentic`, it runs a constrained
@@ -20,10 +21,11 @@ state and the remaining work; it does not mean the feature has been deployed.
   Monitoring tab when the user next opens it.
 - No tests were added or run for this feature. `git diff --check` was clean.
 
-## Finish code readiness before deployment
+## Production verification
 
-1. Review the current diff and preserve the user's changes. All feature files are listed in the
-   newest entry in `docs/HANDOFF.md`.
+1. Confirm Render is connected to this repository's `main` branch and check whether the service
+   deployed commit `476ff37`. The repo handoff previously said the Render service had not yet been
+   created or verified; do not assume the merge triggered a deployment.
 2. Add focused tests for goal creation/expiry/stop, matching and de-duplication, both storage
    backends, the agent's decision to call (or skip) targeted search, and the safety gate before a
    user adds a matched deal to the calendar.
@@ -38,29 +40,26 @@ state and the remaining work; it does not mean the feature has been deployed.
    keep the current visible “not yet safety-checked” indication and verify the add-time block.
 5. Update this handoff and `docs/HANDOFF.md` with test results and any unresolved issue.
 
-## Merge and Render setup
+## Render and GitHub Actions setup
 
-1. Push `spencer/deal-monitoring` and open a PR into `main`. There is no general push/PR test
-   workflow, so require the local test results in the PR review. The separate Live LLM check is
-   manually dispatched (and also has an old branch-specific push trigger).
-2. After review and merge, follow [`DEPLOY.md`](DEPLOY.md) to connect Render to the repository's
-   `main` branch and apply the Blueprint in `render.yaml`. The repo handoff says this Render service
-   has not yet been created or verified; confirm current account/service state before changing it.
-3. Set Render service secrets `DEEPSEEK_API_KEY` and `TAVILY_API_KEY`. Set `VIRUSTOTAL_API_KEY` too
+1. Follow [`DEPLOY.md`](DEPLOY.md) to connect Render to the repository's `main` branch and apply the
+   Blueprint in `render.yaml` if the service is not already set up. Confirm account/service state
+   before creating a duplicate service or database.
+2. Set Render service secrets `DEEPSEEK_API_KEY` and `TAVILY_API_KEY`. Set `VIRUSTOTAL_API_KEY` too
    if live link checks should run before calendar additions. Keep secrets out of git and logs.
-4. In GitHub repository Actions secrets, set:
+3. In GitHub repository Actions secrets, set:
    - `DATABASE_URL`: Render's **External Database URL** (GitHub-hosted runners cannot use Render's
      internal URL).
    - `DEEPSEEK_API`: the DeepSeek key consumed by the scheduled workflow.
    - `TAVILY_API_KEY`: the Tavily key for targeted searches.
-5. Manually run **Actions → Deal goal monitoring → Run workflow**. Confirm it connects to Postgres,
+4. Manually run **Actions → Deal goal monitoring → Run workflow**. Confirm it connects to Postgres,
    fetches RSS deals, and either skips or calls targeted search based on a real saved goal. Confirm
    matches persist and render in the hosted Monitoring tab.
-6. Verify the deployed app end to end: load/save a profile, create a monitoring goal, stop a goal,
+5. Verify the deployed app end to end: load/save a profile, create a monitoring goal, stop a goal,
    view a match, and add a safe test deal through the existing gate. Confirm an unsafe test URL is
    blocked by the add-time VirusTotal gate if the API key is configured. Do not use a real user's
    profile or calendar for guardrail tests.
-7. Confirm the daily schedule is enabled on the default branch and that one scheduled run completes.
+6. Confirm the daily schedule is enabled on the default branch and that one scheduled run completes.
    Report that alerts are currently in-app only. Render's free Postgres expiry and service sleep
    caveats are documented in `DEPLOY.md`.
 
