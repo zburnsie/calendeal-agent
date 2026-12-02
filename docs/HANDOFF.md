@@ -18,7 +18,18 @@ Template:
 
 **Did:** Ready to deploy on **Render's free plan** (D22): `render.yaml` + step-by-step `docs/DEPLOY.md`. To fit Render's 512 MB: the semantic search now uses a **persistent Chroma deal index** (`calendeal/vectorstore.py`) on Chroma's built-in all-MiniLM-L6-v2 (ONNX, **no PyTorch**; identical scores), embedding a few deals at a time, built during Render's build step. Peak memory went from ~677–826 MB to ~460 MB (Mac) / ~495 MB (Linux, before the build-step change). User data (profiles, calendars, subscribe links) goes to **Postgres** when `DATABASE_URL` is set, because Render's free disk is wiped on restart; tested against a real local Postgres (restart + dropped connection). Committed a real-deals-only snapshot (45: 25 Slickdeals + 20 local via Tavily). Confirmed both GitHub secrets work in the Live LLM check (DeepSeek 13/13, Tavily 12 searches → 14 local deals). 65 tests.
 
-**Next person: start here** (Olivia's asks, 12-01). After the Render deploy below, work on these two, in this order. Claim them in the group chat; one branch each.
+**Next person: start here** (Olivia's asks, 12-01). Claim each item in the group chat; one branch each.
+
+0. **First, make sure the calendar link actually works — this has never been tested end to end.** The subscribe link (`calendeal/feed.py`) can only work once the app is online: on a laptop it's `127.0.0.1`, which Google and phones can't reach (that's why Olivia's Google test failed on 12-01). So deploy on Render (`docs/DEPLOY.md`), then on the **live URL**:
+   - [ ] Load a profile, approve a few deals, open **Calendar**: the links show the `https://…onrender.com` address, not `127.0.0.1`. If not, set `CALENDEAL_PUBLIC_URL`.
+   - [ ] Open the link in a browser: it downloads/shows a calendar file with your deals (not "Calendar not found").
+   - [ ] **Google Calendar:** tap **Add to Google Calendar**. The CalenDeal calendar appears in Google with your deals.
+   - [ ] **iPhone / Apple Calendar:** tap **Subscribe in Apple Calendar** on the phone. The deals appear.
+   - [ ] **Updates flow through:** add one deal and remove one in the app, then check both calendars after they refresh (Apple: about an hour, or pull to refresh; Google: can take several hours).
+   - [ ] **Survives a restart:** after the app has slept (15 min idle) or been redeployed, the same link still works (that's the Postgres database doing its job).
+   - [ ] Write what happened, including how long Google took, in `EVALUATION.md`. If something fails, fix it before the work below: it's the point of the app.
+
+Then work on these two, in this order:
 
 1. **Improve the agentic workflow (Phase 2, PRIORITIES 2.10).** Today the agent only acts when someone chats with it. Make it act more like an agent:
    - **Weekly run on its own:** a scheduled job takes the new snapshot, then for each user runs their picks: "Add automatically" users get them added to their calendar; "Ask me first" users find them waiting for approval next time they open the app. It needs something that runs on a timer even when nobody visits (the free Render app sleeps after 15 min): a GitHub Actions `schedule:` job is free. It would need the database URL as a GitHub secret (use Render's *External* Database URL). This is a new scheduled job against real APIs, so agree on it as a team first.
