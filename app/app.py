@@ -29,6 +29,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 from calendeal import feed, llm, matcher, store  # noqa: E402
 from calendeal.agent import CalenDealAgent  # noqa: E402
+from calendeal.middleware import check_before_add  # noqa: E402
 from calendeal.models import CATEGORIES, MAX_DEALS_CAP, Deal, UserProfile  # noqa: E402
 
 load_dotenv(ROOT / ".env")
@@ -354,9 +355,10 @@ def week_view(session: dict):
     picks = session["picks"]
     added_note = ""
     if p.hitl_mode == "auto":
-        added = store.add(p.name, picks, limit=p.max_deals_per_week)
+        gate = check_before_add(picks)  # VirusTotal right before anything goes on the calendar
+        added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
         added_note = (f"✅ Added {len(added)} new deal(s) to your CalenDeal calendar automatically. "
-                      "They show up on your phone once you've subscribed above.")
+                      "They show up on your phone once you've subscribed above." + blocked_note(gate.blocked))
         choices = gr.update(choices=[], value=[], visible=False)
         add_btn = gr.update(visible=False)
     else:
@@ -386,15 +388,24 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
             [], gr.update(visible=False), gr.Tabs(selected="week"))
 
 
+def blocked_note(blocked: list[Deal]) -> str:
+    if not blocked:
+        return ""
+    return (f" 🛡️ Not added, the link was flagged as unsafe by VirusTotal: "
+            f"{', '.join(html.escape(d.title) for d in blocked)}.")
+
+
 def add_selected(session: dict, ids: list[str]):
     if not session:
         raise gr.Error("Fill out the Start tab first.")
     p = session["profile"]
     chosen = [d for d in session["picks"] if d.deal_id in set(ids or [])]
-    added = store.add(p.name, chosen, limit=p.max_deals_per_week)
+    gate = check_before_add(chosen)  # VirusTotal right before anything goes on the calendar
+    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
     picks_html, choices, add_btn, _ = week_view(session)  # same picks, no new search, so it's instant
     note = (f"✅ Added {len(added)} deal(s) to your CalenDeal calendar. If you've subscribed (top of this page), "
-            "they'll show up on your phone on their own: Apple checks about hourly, Google can take a few hours.")
+            "they'll show up on your phone on their own: Apple checks about hourly, Google can take a few hours."
+            + blocked_note(gate.blocked))
     return (picks_html, choices, add_btn, note, *calendar_view(session))
 
 

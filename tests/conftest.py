@@ -1,7 +1,18 @@
 """Shared test setup."""
 import os
 
-# Tests never send LangSmith traces, even if a teammate's shell or .env turns tracing on.
+import pytest
+
+# Tests never send LangSmith traces or call VirusTotal, even if a teammate's shell or .env sets them.
 # Set before any test imports app code (load_dotenv doesn't override an existing variable).
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
+os.environ["VIRUSTOTAL_API_KEY"] = ""  # empty, not removed, so load_dotenv() in app code can't fill it in
+
+
+@pytest.fixture(autouse=True)
+def _private_link_cache(tmp_path, monkeypatch):
+    """Each test gets its own empty VirusTotal cache instead of data/link_cache.json."""
+    from calendeal import middleware
+
+    monkeypatch.setattr(middleware, "CACHE", tmp_path / "link_cache.json")

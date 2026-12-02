@@ -39,6 +39,8 @@ def summarize(value: Any) -> Any:
             "hitl_mode": value.hitl_mode,
             "max_deals_per_week": value.max_deals_per_week,
         }
+    if isinstance(value, tuple) and hasattr(value, "_asdict"):  # NamedTuple, e.g. middleware.LinkGate
+        return {k: summarize(v) for k, v in value._asdict().items()}
     if isinstance(value, (list, tuple)) and value and all(isinstance(v, Deal) for v in value):
         return {"count": len(value), "first": [summarize(v) for v in value[:TITLES_SHOWN]]}
     if isinstance(value, (list, tuple)) and value and all(isinstance(v, dict) for v in value):

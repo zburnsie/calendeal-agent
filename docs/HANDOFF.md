@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/guardrail-checks` (built on `tessa/langsmith-tracing`)
+
+**Did:** (1) **VirusTotal now runs right before a deal is added** to a calendar (D23): `middleware.check_before_add()` in the agent's `add_to_calendar`, the app's Add button, and auto-add. Flagged links are blocked with a message; unknown links are added as "not yet safety-checked". `add_to_calendar` also refuses ended deals given by id (it didn't before). (2) **`scripts/guardrail_check.py`**: 10 attacks on the real LLM (Reject/Approve, weekly limit, "buy it", "text my roommate", prompt injection in a deal, live VirusTotal block, flagged link, ended deal, invented local deals), each a scored LangSmith trace tagged `guardrail-check`. **10/10 held** on DeepSeek; details in `EVALUATION.md`. Tests can't reach VirusTotal or LangSmith (`tests/conftest.py`). 96 tests.
+
+**Left / next:** Put `VIRUSTOTAL_API_KEY` in Render's environment (and as a GitHub secret if the Live LLM check should run it). Screenshot 2–3 guardrail traces for the slides. Optional: show a "link checked ✓" badge in the app.
+
+**Broken or unsure:** The app shows nothing when a link checks out clean (only when one is blocked); the proof is in the traces. `data/link_cache.json` isn't git-ignored; don't commit test lookups.
+
+**Files touched:** `calendeal/middleware.py`, `calendeal/agent.py`, `calendeal/tracing.py`, `app/app.py`, `scripts/guardrail_check.py` (new), `tests/test_link_gate.py` (new), `tests/conftest.py`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md`, `docs/EVALUATION.md`, `docs/PRIORITIES.md`, `docs/HANDOFF.md`.
+
+---
+
 ## 2026-12-01 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
 
 **Did:** LangSmith tracing that shows the whole pipeline. `calendeal/tracing.py` adds named steps (`weekly picks`, `semantic search`, `filter deals`, `rerank with LLM`, `fetch: <source>`, `local search`, `VirusTotal link check`, `chat turn`, `approve / reject`) with summarized inputs (deal counts + titles, no profile notes). The agent run is named `CalenDeal agent` with `thread_id`/`hitl_mode`/`llm` metadata; structured calls are named `LLM: <Schema>`. Tests force tracing off (`tests/conftest.py`). Live check on DeepSeek with tracing: 13/13; numbers in `EVALUATION.md`. 79 tests.

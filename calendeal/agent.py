@@ -27,6 +27,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
 from calendeal import llm, matcher, store
+from calendeal.middleware import check_before_add
 from calendeal.models import Deal, UserProfile
 from calendeal.tracing import step
 
@@ -148,11 +149,23 @@ class CalenDealAgent:
             deals = by_ids(deal_ids)
             if not deals:
                 return "None of those ids are in this week's deals."
-            added = store.add(agent.profile.name, deals, limit=agent.profile.max_deals_per_week)
-            skipped = len(deals) - len(added)
+            # Guardrails on the one action that changes something (GUARDRAILS.md): no ended deals,
+            # and every link is checked with VirusTotal right before it goes on the calendar.
+            ended = [d for d in deals if d.is_expired(agent.today)]
+            gate = check_before_add([d for d in deals if not d.is_expired(agent.today)])
+            added = store.add(agent.profile.name, gate.allowed, limit=agent.profile.max_deals_per_week)
+            skipped = len(gate.allowed) - len(added)
             msg = f"Added {len(added)} deal(s) to the CalenDeal calendar."
             if skipped:
                 msg += f" Skipped {skipped} (already on it, dismissed, or weekly limit reached)."
+            if ended:
+                msg += f" Not added, the deal has ended: {', '.join(d.title for d in ended)}."
+            if gate.blocked:
+                msg += (" Blocked, VirusTotal flagged the link as unsafe: "
+                        f"{', '.join(d.title for d in gate.blocked)}.")
+            unverified = [d for d in added if d.url and d.link_safe is None]
+            if unverified:
+                msg += f" {len(unverified)} link(s) couldn't be safety-checked yet; the calendar event says so."
             # Say what's on the calendar now, so the model doesn't need a separate my_calendar call
             # (in approve mode that call would run before the add and report an empty calendar).
             return msg + "\nThe calendar now has:\n" + _fmt_calendar(store.calendar(agent.profile.name))

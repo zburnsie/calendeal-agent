@@ -7,10 +7,12 @@ What keeps the agent from doing something bad, and how each guardrail maps to wh
 Every deal URL is checked with the **VirusTotal** public API before it can reach a user.
 
 - Free limits: **4 requests/minute, 500/day**. The public API is for non-commercial / academic use, which fits a class project.
-- So we check **once per weekly snapshot** (a batch job, overnight is fine), not on every request. Results are cached in `data/link_cache.json`, so a URL is never checked twice.
-- Code: `calendeal/middleware.py` → `check_links()`. It throttles to 4/min and stops before the daily cap.
-- A deal is dropped if any engine flags its URL as **malicious** or **suspicious**. If a URL hasn't been checked (no key, or the cap was hit), it is kept but marked `link_safe = None`, and the UI should show it as "unverified".
-- Key: `VIRUSTOTAL_API_KEY` in `.env`. Without a key the step is skipped with a warning.
+- **When: right before a deal goes on a calendar** (D23): the chat agent's `add_to_calendar`, the app's Add button, and "Add automatically". That's the one action that changes anything, and it's usually 1–3 links, so it fits the free tier. Code: `calendeal/middleware.py` → `check_before_add()`, at most 4 new lookups per add.
+- A flagged link (any engine says **malicious** or **suspicious**) is **blocked**, and the user/agent is told why. A link VirusTotal hasn't seen yet is added but stays `link_safe = None`, and the calendar event says "(link not yet safety-checked)". A failed lookup (quota, network) never blocks the user.
+- Also optional for a whole snapshot: `python -m calendeal.main snapshot --check-links` → `check_links()` (slow: ~90 min for ~350 links).
+- Verdicts are cached in `data/link_cache.json`, so a URL is never checked twice. `add_to_calendar` also refuses deals that have **ended**, even if given the id directly.
+- Key: `VIRUSTOTAL_API_KEY` in `.env`. Without a key nothing is looked up and links stay unverified.
+- **Proof it works:** `python scripts/guardrail_check.py` (see `EVALUATION.md` → "Guardrail check").
 
 ## 2. Expired and fake deals — Tier 1
 

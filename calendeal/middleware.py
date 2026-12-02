@@ -1,9 +1,12 @@
 """Guardrails that run between ingest and matching. See docs/GUARDRAILS.md.
 
 1. filter_invalid / filter_expired — cheap local checks, every run.
-2. check_links — VirusTotal URL reputation. The free public API allows 4 requests/minute
-   and 500/day, so run it ONCE per weekly snapshot (python -m calendeal.main snapshot --check-links).
-   Results are cached in data/link_cache.json so a URL is never looked up twice.
+2. check_before_add — the gate on the one consequential action: right before deals go on a
+   calendar, look up each deal's link with VirusTotal. Flagged links are blocked; links VirusTotal
+   doesn't know yet are allowed but stay marked unverified (the calendar event says so). D23.
+3. check_links — the same lookup for a whole snapshot (optional, python -m calendeal.main
+   snapshot --check-links). The free public API allows 4 requests/minute and 500/day.
+Verdicts are cached in data/link_cache.json so a URL is never looked up twice.
 """
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ import os
 import time
 from datetime import date
 from pathlib import Path
+from typing import Callable, NamedTuple
 
 from calendeal.models import Deal
 from calendeal.tracing import step
@@ -104,6 +108,47 @@ def check_links(deals: list[Deal], key: str | None = None, sleep=time.sleep) -> 
     flagged = sum(1 for v in cache.values() if v is False)
     print(f"Link check done: {len(cache)} cached verdict(s), {flagged} flagged")
     return deals
+
+
+class LinkGate(NamedTuple):
+    allowed: list[Deal]   # clean, or not known to VirusTotal yet (link_safe None = unverified)
+    blocked: list[Deal]   # VirusTotal flagged the link (link_safe False)
+
+
+@step("VirusTotal link check (before add)")
+def check_before_add(deals: list[Deal], key: str | None = None,
+                     lookup: Callable[[str, str], bool | None] | None = None) -> LinkGate:
+    """Check the links of deals that are about to go on a calendar. Usually 1–3 deals, so it's fast.
+
+    Uses the cache first. Looks up at most PER_MINUTE new links per call to stay inside the free tier;
+    any beyond that, and any lookup that fails, stay unverified rather than blocking the user.
+    With no key nothing is looked up and every deal is allowed as unverified (unless already flagged).
+    """
+    key = key or os.getenv("VIRUSTOTAL_API_KEY")
+    lookup = lookup or _vt_lookup
+    cache = _load_cache()
+    changed, looked_up = False, 0
+    for d in deals:
+        if not d.url:
+            continue
+        if d.url in cache:
+            d.link_safe = cache[d.url]
+            continue
+        if d.link_safe is not None or not key or looked_up >= PER_MINUTE:
+            continue
+        looked_up += 1
+        try:
+            verdict = lookup(d.url, key)
+        except Exception as e:  # quota, network: don't block the user, leave it unverified
+            print(f"[warn] VirusTotal check failed for {d.url}: {e}")
+            verdict = None
+        d.link_safe = verdict
+        if verdict is not None:
+            cache[d.url] = verdict
+            changed = True
+    if changed:
+        _save_cache(cache)
+    return LinkGate([d for d in deals if d.link_safe is not False], [d for d in deals if d.link_safe is False])
 
 
 @step("safety filters")
