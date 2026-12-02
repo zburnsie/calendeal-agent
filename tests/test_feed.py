@@ -68,3 +68,19 @@ def test_feed_answers_head_requests():
     store.save_profile(UserProfile(name="Emma"))
     r = client().head(f"/feed/{store.feed_token('Emma')}.ics")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+
+
+def test_empty_feed_has_a_placeholder_so_google_can_subscribe():
+    # Google refuses a calendar file with no events ("Unable to add calendar"); people subscribe before adding deals
+    store.save_profile(UserProfile(name="New"))
+    url = f"/feed/{store.feed_token('New')}.ics"
+    r = client().get(url)
+    assert r.text.count("BEGIN:VEVENT") == 1 and "SUMMARY:CalenDeal is connected" in r.text
+    d = sample.fetch()[0]
+    store.add("New", [d])  # the placeholder goes away once a real deal is on the calendar
+    r = client().get(url)
+    assert r.text.count("BEGIN:VEVENT") == 1 and d.deal_id in r.text and "is connected" not in r.text
+
+
+def test_download_file_has_no_placeholder():
+    assert "BEGIN:VEVENT" not in store.ics_path("Nobody").read_text()

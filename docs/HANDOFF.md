@@ -14,6 +14,12 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/google-empty-feed`
+**Did:** Fixed Google Calendar's "Unable to add calendar. Check link." The subscribe feed for a calendar with no deals had zero events, which isn't a valid calendar file (RFC 5545 needs at least one item); Apple tolerates it, Google refuses it. People subscribe *before* adding deals (the app tells them to), so everyone on Google hit this. Now an empty feed has one all-day "CalenDeal is connected" event that disappears once a real deal is added (`ics.placeholder_event`, feed only; the download file is unchanged). Also: the subscribe boxes now say to do Google once on a computer (the Google Calendar phone app can't subscribe) and how to add by URL. 131 tests.
+**Left / next:** After deploy, re-test on Google: Settings → Add calendar → From URL with your link, on a computer. Google refreshes subscribed calendars every few hours, so new deals show up late.
+**Broken or unsure:** Haven't seen Google accept it yet (needs the deploy). Each saved name has its own link: make sure deals were added under the same name whose link you subscribed to.
+**Files touched:** `calendeal/ics.py`, `calendeal/feed.py`, `app/app.py`, `tests/test_feed.py`, `tests/test_ui.py`, `docs/HANDOFF.md`.
+
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/sms-reminders` (built on `tessa/langsmith-tracing`, PR #14)
 
 **Did:** Opt-in **text reminders** (Tier 2.12, D24). Start tab → "Text reminders (optional)": checkbox, mobile number, when (morning a deal starts / day before it ends). `calendeal/reminders.py` works out what's due, writes the text (store, code, link, "Reply STOP to opt out"), and sends through Twilio's REST API. `scripts/send_reminders.py` sends today's reminders: **dry run by default**, `--send` for real, `--date` to demo on the sample deals. Guardrails: opt-in only, 3 texts/user/day, never the same reminder twice, numbers masked everywhere (`•••0100`), a saved number is never refilled into the form. The agent still has no messaging tool. Dry run checked on a throwaway user. 123 tests.

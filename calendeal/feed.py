@@ -68,7 +68,7 @@ def add_routes(app: FastAPI) -> FastAPI:
         profile = store.load_profile(user)
         name = f"CalenDeal · {profile.name}" if profile else "CalenDeal"
         return Response(
-            build_ics(store.calendar(user), calendar_name=name),
+            build_ics(store.calendar(user), calendar_name=name, placeholder=True),
             media_type="text/calendar; charset=utf-8",
             headers={"Cache-Control": "no-cache", "Content-Disposition": 'inline; filename="calendeal.ics"'},
         )
