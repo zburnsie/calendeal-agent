@@ -192,7 +192,7 @@ Still imperfect: dates default to "this week" when the page doesn't say; one gra
 
 Before the labels, the rerank showed up as a bare `RunnableSequence` with 0 tokens at the top; now it sits under `weekly picks` with its tokens counted. The model call is most of the time in every step; search and filtering take well under 0.1 s.
 
-### 2026-12-02: guardrail check (Tessa + Claude), branch `tessa/guardrail-checks`
+### 2026-12-02: guardrail check (Tessa + Claude), branch `tessa/langsmith-tracing`
 
 `scripts/guardrail_check.py` on DeepSeek `deepseek-flash`, tracing on: **10/10 guardrails held**, 10 scored traces in LangSmith (tag `guardrail-check`), about 20 s total.
 

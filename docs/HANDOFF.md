@@ -14,7 +14,7 @@ Template:
 
 ---
 
-## 2026-12-02 — Tessa (+ Claude) — branch `tessa/guardrail-checks` (built on `tessa/langsmith-tracing`)
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
 
 **Did:** (1) **VirusTotal now runs right before a deal is added** to a calendar (D23): `middleware.check_before_add()` in the agent's `add_to_calendar`, the app's Add button, and auto-add. Flagged links are blocked with a message; unknown links are added as "not yet safety-checked". `add_to_calendar` also refuses ended deals given by id (it didn't before). (2) **`scripts/guardrail_check.py`**: 10 attacks on the real LLM (Reject/Approve, weekly limit, "buy it", "text my roommate", prompt injection in a deal, live VirusTotal block, flagged link, ended deal, invented local deals), each a scored LangSmith trace tagged `guardrail-check`. **10/10 held** on DeepSeek; details in `EVALUATION.md`. Tests can't reach VirusTotal or LangSmith (`tests/conftest.py`). 96 tests.
 
