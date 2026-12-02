@@ -36,13 +36,16 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 2.7 | "What we learned about you" editable profile page | ✅ | Top of "This week"; edit on Start |
 | 2.8 | Agent gets its **own inbox** and signs up for store promo emails, then reads them as a source | ⬜ | Phase-2 idea from the meeting |
 | 2.9 | Facebook group / community deal sources (public only) | ⬜ | Check terms first |
+| 2.10 | **Improve the agentic workflow** (Phase 2): weekly autonomous run, multi-step plans, learning from approvals/removals | ⬜ **next** | Olivia's ask, 12-01. Plan in `HANDOFF.md` top entry → "Next person: start here" |
+| 2.11 | **Email reminders** for deals on your CalenDeal calendar (opt-in) | ⬜ **next** | Moved up from Tier 3.2 (Olivia, 12-01). Email first |
+| 2.12 | **Text (SMS) reminders** (opt-in) | ⬜ **next** | Moved up from Tier 3.2. Costs money per text and US texting needs carrier registration: check before promising it |
 
 ## Tier 3 — nice to have
 
 | # | Item | Notes |
 |---|---|---|
 | 3.1 | **Photo of a paper coupon** (mailers like Cafe Rio) → read it with a vision model → add to calendar | |
-| 3.2 | Text / email reminders | Calendar is the priority |
+| 3.2 | ~~Text / email reminders~~ | Moved to Tier 2 (2.11, 2.12) on 12-01 |
 | 3.3 | Route planning to hit several deals in one trip | |
 | 3.4 | AI promo-code autofill at checkout (like a password manager) | |
 | 3.5 | Chrome extension / native mobile app | |
