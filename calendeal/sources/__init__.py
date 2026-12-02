@@ -4,11 +4,12 @@ To add one: copy sample.py, write fetch(), then add it to SOURCES below.
 Prefer an API or RSS feed over scraping (docs/DATA_SOURCES.md).
 """
 from calendeal.models import Deal
-from calendeal.sources import local_search, sample, slickdeals
+from calendeal.sources import dealnews, local_search, sample, slickdeals
 
 SOURCES = {
     "sample": sample,             # hand-entered deals (data/sample_deals.json), always works offline
     "slickdeals": slickdeals,     # national/online deals via RSS
+    "dealnews": dealnews,         # national/online deals via per-category RSS, with real end dates
     "local_search": local_search, # Provo/Utah deals via LLM web search (off until CALENDEAL_LOCAL_SEARCH=1)
 }
 

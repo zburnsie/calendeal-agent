@@ -86,7 +86,7 @@ def load_pool() -> tuple[list[Deal], str]:
     except SystemExit:
         from calendeal.sources import fetch_all
 
-        names = os.getenv("CALENDEAL_APP_SOURCES", "sample,slickdeals,local_search").split(",")
+        names = os.getenv("CALENDEAL_APP_SOURCES", "sample,slickdeals,dealnews,local_search").split(",")
         deals = fetch_all(names)
         return deals, f"{len(deals)} deals from live sources ({', '.join(names)})"
 

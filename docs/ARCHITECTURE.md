@@ -7,7 +7,7 @@
 ```mermaid
 flowchart LR
     subgraph Ingest["1. Ingest (weekly, once)"]
-        A1["RSS / APIs<br/>Slickdeals feeds"]
+        A1["RSS / APIs<br/>Slickdeals + DealNews feeds"]
         A2["Agent web search<br/>local Provo/Utah deals"]
         A3["Hand-entered /<br/>sample deals"]
     end
@@ -32,7 +32,7 @@ flowchart LR
 | Path | Job | Status |
 |---|---|---|
 | `calendeal/models.py` | `Deal` and `UserProfile`: the shared data shapes every other module uses | ✅ updated |
-| `calendeal/sources/` | One module per source; each exposes `fetch() -> list[Deal]` | sample ✅, slickdeals 🟡, local_search ✅ |
+| `calendeal/sources/` | One module per source; each exposes `fetch() -> list[Deal]` | sample ✅, slickdeals 🟡, dealnews 🟡, local_search ✅ |
 | `calendeal/snapshot.py` | Runs all sources once, saves a dated JSON snapshot, and loads it back | ✅ |
 | `calendeal/middleware.py` | Expiry filter + VirusTotal URL check with a cache and 4-per-minute throttle | ✅ (needs `VIRUSTOTAL_API_KEY`) |
 | `calendeal/vectorstore.py` | Persistent Chroma deal index (all-MiniLM-L6-v2 via ONNX); `python -m calendeal.vectorstore build` embeds a snapshot ahead of time | ✅ |

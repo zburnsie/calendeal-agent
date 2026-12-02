@@ -20,7 +20,7 @@ Finds the deals each student would actually use (on things they already buy) and
 
 ```mermaid
 flowchart LR
-    A["RSS / APIs<br/>(Slickdeals)"] --> S
+    A["RSS / APIs<br/>(Slickdeals, DealNews)"] --> S
     B["Web search + LLM<br/>local Provo deals"] --> S
     C["Sample deals"] --> S
     S["Weekly snapshot"] --> M["Middleware<br/>expired · VirusTotal"]

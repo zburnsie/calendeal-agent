@@ -10,7 +10,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | # | Item | Status | Notes |
 |---|---|---|---|
 | 1.1 | Problem statement written, with real cited stats | 🟡 | `docs/PRODUCT_SPEC.md`. Stats need sources. |
-| 1.2 | Deal ingestion from **APIs / RSS** (Slickdeals feed first) | 🟡 | `calendeal/sources/slickdeals.py` |
+| 1.2 | Deal ingestion from **APIs / RSS** (Slickdeals feed first) | 🟡 | `calendeal/sources/slickdeals.py`; **DealNews** category feeds added 12-01 (`sources/dealnews.py`, real end dates + codes). Both still need a live run on a laptop |
 | 1.3 | **Local deals for Provo/Utah** via agent web search, limited by location/radius | 🟡 | Tuned 12-01: retries + offer filter → ~5 real deals per run (DeepSeek). Food and grocery still thin; free search (ddgs) is flaky. Next: Tavily search API and/or Kroger API (Smith's); radius filter |
 | 1.4 | One-week **snapshot** ("mega scrape") saved to `data/snapshots/` | 🟡 | `python -m calendeal.main snapshot` |
 | 1.5 | **Middleware**: drop expired deals + check every link with **VirusTotal**, run once per snapshot, within free API limits | 🟡 | `calendeal/middleware.py` |
