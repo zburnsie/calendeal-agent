@@ -48,6 +48,8 @@ def test_keyword_run_end_to_end_writes_blind_labels(tmp_path):
     cr.write_outputs(tmp_path, results, profiles, meta, force=False)
     rows = list(csv.DictReader((tmp_path / "labels.csv").open()))
     assert rows and "run" not in rows[0] and all(r["relevant (y/n)"] == "" for r in rows)  # blind and empty
+    fran = next(r for r in rows if r["profile"] == "Fran")
+    assert "Wants: food" in fran["what this person wants"] and "Never: beer" in fran["what this person wants"]
     assert "| 1 keywords |" in (tmp_path / "results.md").read_text()
 
 

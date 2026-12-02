@@ -99,6 +99,25 @@ def metrics(picks: list[Deal], profile: UserProfile, today: date) -> dict:
     }
 
 
+def preferences(p: UserProfile) -> str:
+    """One line a labeler can judge relevance against."""
+    bits = [f"Wants: {', '.join(p.categories) or 'any category'}"]
+    if p.interests:
+        bits.append(f"Likes: {', '.join(p.interests)}")
+    if p.stores:
+        bits.append(f"Favorite stores: {', '.join(p.stores)}")
+    if p.brand_loyal:
+        bits.append("Only: " + ", ".join(f"{b} {k}" for k, b in p.brand_loyal.items()))
+    if p.avoid:
+        bits.append(f"Never: {', '.join(p.avoid)}")
+    if p.prefers_online:
+        bits.append("Shops online")
+    bits.append(f"Lives near: {p.location or '—'}")
+    if p.notes:
+        bits.append(f"Notes: {p.notes}")
+    return " · ".join(bits)
+
+
 def rel(path: Path) -> str:
     """Path for messages: relative to the repo when it's inside it."""
     try:
@@ -160,17 +179,20 @@ def write_outputs(folder: Path, results: dict, profiles: list[UserProfile], meta
         print(f"Kept the existing {rel(labels)} (someone may have labeled it). Use --force to replace it.")
     else:
         rows, seen = [], set()
+        wants = {p.name: preferences(p) for p in profiles}
         for p in profiles:
             for by_p in results.values():
                 for d in by_p[p.name]["picks"]:
                     if (p.name, d.deal_id) not in seen:
                         seen.add((p.name, d.deal_id))
-                        rows.append([p.name, d.deal_id, d.title, d.store, d.category, d.description[:160], ""])
+                        rows.append([p.name, wants[p.name], d.deal_id, d.title, d.store, d.category,
+                                     d.description[:160], ""])
         random.Random(0).shuffle(rows)  # blind: no run names, no order hints
         rows.sort(key=lambda r: r[0])   # grouped by profile, shuffled within
         with labels.open("w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(["profile", "deal_id", "title", "store", "category", "description", "relevant (y/n)"])
+            w.writerow(["profile", "what this person wants", "deal_id", "title", "store", "category", "description",
+                        "relevant (y/n)"])
             w.writerows(rows)
 
     about = "\n".join(f"- **{p.name}**: categories {', '.join(p.categories) or 'all'}; interests {', '.join(p.interests)}; "
