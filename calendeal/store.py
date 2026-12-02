@@ -222,6 +222,17 @@ def dismissed(user: str) -> set[str]:
     return set(_read_json(user, "dismissed.json", []))
 
 
+# ---------- deal goals ----------
+
+def goals(user: str) -> list[dict]:
+    """Saved, time-bounded monitoring goals for this user."""
+    return _read_json(user, "goals.json", [])
+
+
+def save_goals(user: str, goals: list[dict]) -> None:
+    _put(user, "goals.json", json.dumps(goals, indent=1))
+
+
 # ---------- subscribe link ----------
 
 def feed_token(user: str) -> str:

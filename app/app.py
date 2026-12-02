@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 import gradio as gr  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from calendeal import feed, llm, matcher, store  # noqa: E402
+from calendeal import feed, llm, matcher, monitoring, store  # noqa: E402
 from calendeal.agent import CalenDealAgent  # noqa: E402
 from calendeal.middleware import check_before_add  # noqa: E402
 from calendeal.models import CATEGORIES, MAX_DEALS_CAP, Deal, UserProfile  # noqa: E402
@@ -341,7 +341,78 @@ def load_existing(choice: str):
 # ---------- core actions ----------
 
 def build_session(p: UserProfile) -> dict:
-    return {"profile": p, "agent": CalenDealAgent(p, list(POOL), today=today()), "picks": []}
+    session = {"profile": p, "agent": CalenDealAgent(p, list(POOL), today=today()), "picks": []}
+    monitoring.check_user(p.name, p, POOL, today())
+    return session
+
+
+def monitoring_view(session: dict):
+    if not session:
+        return '<div class="empty">Fill out <b>Start</b> first to save deal goals.</div>', gr.update(choices=[]), gr.update(choices=[])
+    p = session["profile"]
+    results = monitoring.check_user(p.name, p, POOL, today())
+    saved_goals = store.goals(p.name)
+    all_matches = []
+    sections = []
+    for result in results:
+        goal = result["goal"]
+        status = "Watching" if goal.get("active", True) else "Stopped"
+        matches = [Deal.from_dict(row["deal"]) for row in goal.get("matches", [])]
+        all_matches.extend(matches)
+        cards_html = cards(matches, "No matching deals yet. CalenDeal will show matches here after a deal check.")
+        sections.append(
+            f'<section class="goal"><h3>{html.escape(goal["query"])}</h3>'
+            f'<p class="meta">{status} Â· through {html.escape(goal["expires_on"])} Â· '
+            f'{len(matches)} match(es) Â· last checked {html.escape(goal.get("checked_on") or "not checked")}</p>'
+            f'{cards_html}</section>'
+        )
+    session["monitor_deals"] = list({d.deal_id: d for d in all_matches}.values())
+    summary = "<div class='empty'>No deal goals yet. Tell CalenDeal what to watch for, or set one up below.</div>"
+    if sections:
+        summary = "".join(sections)
+    deal_options = [(choice_label(d), d.deal_id) for d in session["monitor_deals"]]
+    goal_options = [(f'{g["query"]} (through {g["expires_on"]})', g["id"])
+                    for g in saved_goals if g.get("active", True)]
+    return summary, gr.update(choices=deal_options, value=[]), gr.update(choices=goal_options, value=None)
+
+
+def create_goal_ui(session: dict, query: str, days: int):
+    if not session:
+        raise gr.Error("Fill out the Start tab first.")
+    try:
+        monitoring.create(session["profile"].name, query, int(days), today())
+    except ValueError as e:
+        raise gr.Error(str(e)) from e
+    view, deals, goals = monitoring_view(session)
+    return "", view, deals, goals, f"Saved. Checked against the current {len(POOL)} deal(s)."
+
+
+def refresh_monitoring(session: dict):
+    if not session:
+        view, deals, goals = monitoring_view(session)
+        return view, deals, goals, "Fill out the Start tab first."
+    view, deals, goals = monitoring_view(session)
+    return view, deals, goals, "Checked saved goals against the current deal snapshot."
+
+
+def add_monitor_matches(session: dict, ids: list[str]):
+    if not session:
+        raise gr.Error("Fill out the Start tab first.")
+    selected = set(ids or [])
+    deals = [d for d in session.get("monitor_deals", []) if d.deal_id in selected]
+    gate = check_before_add(deals)
+    added = store.add(session["profile"].name, gate.allowed,
+                      limit=session["profile"].max_deals_per_week)
+    view, choices, goals = monitoring_view(session)
+    note = f"Added {len(added)} deal(s) to your calendar." + blocked_note(gate.blocked)
+    return view, choices, goals, note, *calendar_view(session)
+
+
+def stop_goal_ui(session: dict, goal_id: str):
+    if not session or not goal_id:
+        return (*monitoring_view(session), "Select an active goal first.")
+    stopped = monitoring.stop(session["profile"].name, goal_id)
+    return (*monitoring_view(session), "Stopped monitoring." if stopped else "That goal is no longer active.")
 
 
 def find_deals(session: dict):
@@ -535,6 +606,22 @@ def build() -> gr.Blocks:
                     gr.Markdown("Imports a copy that won't update. Subscribing above is better.")
                     ics_file = gr.File(label="Your CalenDeal calendar (.ics)", interactive=False)
 
+            with gr.Tab("Monitoring", id="monitor") as monitor_tab:
+                gr.Markdown("Save a goal and CalenDeal will keep checking new deal snapshots until it expires.")
+                with gr.Row():
+                    goal_query = gr.Textbox(label="What should I watch for?", placeholder="sushi, a grill, running shoes")
+                    goal_days = gr.Slider(1, monitoring.MAX_GOAL_DAYS, value=7, step=1, label="Keep watching (days)")
+                with gr.Row():
+                    goal_create = gr.Button("Save deal goal", variant="primary")
+                    goal_refresh = gr.Button("Check current deals")
+                goal_note = gr.Markdown()
+                goals_html = gr.HTML('<div class="empty">Fill out <b>Start</b> first.</div>')
+                monitor_matches = gr.CheckboxGroup(label="Add matching deals to my calendar", visible=True)
+                monitor_add = gr.Button("Add selected matches", variant="primary")
+                with gr.Row():
+                    active_goals = gr.Dropdown(label="Stop a goal", choices=[])
+                    goal_stop = gr.Button("Stop monitoring")
+
             with gr.Tab("Chat", id="chat"):
                 bot = gr.Chatbot(height=420, label="CalenDeal agent")
                 pending_html = gr.HTML(visible=False)
@@ -563,6 +650,14 @@ def build() -> gr.Blocks:
             [picks_html, pick_choices, add_btn, week_note]).then(
             idle("Refresh picks"), None, refresh)
         remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
+        goal_create.click(create_goal_ui, [session, goal_query, goal_days],
+                          [goal_query, goals_html, monitor_matches, active_goals, goal_note])
+        goal_refresh.click(refresh_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
+        monitor_tab.select(refresh_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
+        monitor_add.click(add_monitor_matches, [session, monitor_matches],
+                          [goals_html, monitor_matches, active_goals, goal_note,
+                           cal_html, remove_choices, ics_file, subscribe_html])
+        goal_stop.click(stop_goal_ui, [session, active_goals], [goals_html, monitor_matches, active_goals, goal_note])
         msg.submit(chat, [session, msg, bot], [bot, msg, pending_html, approve_row])
         yes.click(lambda s, h: decide(s, True, h), [session, bot],
                   [bot, pending_html, approve_row, cal_html, remove_choices, ics_file, subscribe_html])

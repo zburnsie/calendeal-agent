@@ -26,7 +26,7 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from calendeal import llm, matcher, store
+from calendeal import llm, matcher, monitoring, store
 from calendeal.middleware import check_before_add
 from calendeal.models import Deal, UserProfile
 from calendeal.tracing import step
@@ -45,6 +45,10 @@ Rules:
 - Keep replies short: a sentence of context, then a short list of deals with why each fits them.
 - Before adding to the calendar, make sure they asked to add (or clearly agreed). Add by id.
   add_to_calendar tells you what's on the calendar afterwards, so don't call my_calendar in the same step.
+- When they ask you to find a deal in a future time window, or to watch, monitor, or let them know about
+  a future deal, create a time-bounded deal goal. Use 7 days for "next week" and 30 days for "next month".
+  Report any current matches, and explain that
+  future matches will appear in their Monitoring tab when new deals are checked.
 - Never buy anything, ask for payment info, or message anyone on their behalf.
 """
 
@@ -128,6 +132,38 @@ class CalenDealAgent:
             return _fmt(picks)
 
         @tool
+        def create_deal_goal(query: str, duration_days: int = 7) -> str:
+            """Save a time-bounded goal to watch for deals, e.g. query='sushi' and duration_days=7.
+            Use when the user asks to monitor something or be notified about future deals. Maximum 90 days."""
+            goal = monitoring.create(agent.profile.name, query, duration_days, today=agent.today)
+            checked = monitoring.check_user(agent.profile.name, agent.profile, agent.pool, agent.today)
+            result = next((r for r in checked if r["goal"]["id"] == goal["id"]), None)
+            matches = [Deal.from_dict(m["deal"]) for m in result["new_matches"]] if result else []
+            period = (date.fromisoformat(goal["expires_on"]) - date.fromisoformat(goal["created_on"])).days
+            return (f"Watching for {goal['query']!r} for {period} days, through {goal['expires_on']}. "
+                    f"Current matches:\n{_fmt(matches)}" if matches else
+                    f"Watching for {goal['query']!r} through {goal['expires_on']}. No current matches; "
+                    "new matches will show in the Monitoring tab when deals are checked.")
+
+        @tool
+        def list_deal_goals() -> str:
+            """List the user's active and completed deal monitoring goals."""
+            goals = store.goals(agent.profile.name)
+            if not goals:
+                return "There are no saved deal goals."
+            return "\n".join(
+                f"[{g['id']}] {'watching' if g.get('active', True) else 'stopped'}: "
+                f"{g['query']} through {g['expires_on']} ({len(g.get('matches', []))} match(es))"
+                for g in goals
+            )
+
+        @tool
+        def stop_deal_goal(goal_id: str) -> str:
+            """Stop monitoring a saved goal by its id."""
+            return "Stopped monitoring that goal." if monitoring.stop(agent.profile.name, goal_id.strip("[] ")) \
+                else "No active goal found with that id."
+
+        @tool
         def find_local_deals(request: str) -> str:
             """Search the web right now for local deals near the user, for a specific request
             ('Black Friday TV deals', 'cheap haircut'). Slower; use when search_deals finds nothing."""
@@ -186,7 +222,8 @@ class CalenDealAgent:
                 return "Not checked separately: add_to_calendar (same step) reports the calendar after the add."
             return _fmt_calendar(store.calendar(agent.profile.name))
 
-        return [search_deals, weekly_picks, find_local_deals, add_to_calendar, remove_from_calendar, my_calendar]
+        return [search_deals, weekly_picks, find_local_deals, create_deal_goal, list_deal_goals,
+                stop_deal_goal, add_to_calendar, remove_from_calendar, my_calendar]
 
     def _build(self):
         middleware = []

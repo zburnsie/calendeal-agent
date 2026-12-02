@@ -36,7 +36,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 2.7 | "What we learned about you" editable profile page | ✅ | Top of "This week"; edit on Start |
 | 2.8 | Agent gets its **own inbox** and signs up for store promo emails, then reads them as a source | ⬜ | Phase-2 idea from the meeting |
 | 2.9 | Facebook group / community deal sources (public only) | ⬜ | Check terms first |
-| 2.10 | **Improve the agentic workflow** (Phase 2): weekly autonomous run, multi-step plans, learning from approvals/removals | ⬜ **next** | Olivia's ask, 12-01. Plan in `HANDOFF.md` top entry → "Next person: start here" |
+| 2.10 | **Improve the agentic workflow** (Phase 2): weekly autonomous run, multi-step plans, learning from approvals/removals | 🟡 **started** | Time-bounded deal goals added: chat/UI setup, snapshot matching, daily GitHub Actions workflow. Multi-step plans and feedback learning remain. See `ARCHITECTURE.md` → "Deal goal monitoring" |
 | 2.11 | **Email reminders** for deals on your CalenDeal calendar (opt-in) | ⬜ **next** | Moved up from Tier 3.2 (Olivia, 12-01). Email first |
 | 2.12 | **Text (SMS) reminders** (opt-in) | ⬜ **next** | Moved up from Tier 3.2. Costs money per text and US texting needs carrier registration: check before promising it |
 

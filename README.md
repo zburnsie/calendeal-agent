@@ -15,6 +15,7 @@ Finds the deals each student would actually use (on things they already buy) and
 | [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md) | Claim → branch → handoff → push → tell the chat |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decision log, open questions, ideas set aside |
 | [`docs/LAB_PATTERNS.md`](docs/LAB_PATTERNS.md) | Which class lab each part of the code follows |
+| [`docs/DEPLOYMENT_HANDOFF.md`](docs/DEPLOYMENT_HANDOFF.md) | Remaining review and deployment steps for deal monitoring |
 
 ## How it works
 
@@ -61,6 +62,14 @@ python -m calendeal.main match --profile profiles/eats_out.json --snapshot lates
 ```
 
 If the sample deals have expired by the time you run this, add `--today 2026-11-22`.
+
+The **Monitoring** tab lets you save a time-bounded goal, such as “watch for sushi for 7 days.”
+Goals are checked when the app loads a profile and by the daily **Deal goal monitoring** GitHub
+workflow after it is enabled on the deployed `main` branch. The workflow's agent can launch a focused
+web search when the current deals do not fit the goal. Matches appear in the tab; add them to your
+calendar from there. For a local check against a snapshot, run
+`python -m calendeal.main monitor --snapshot latest`; add `--agentic` to let it launch a targeted
+search when needed (requires the LLM/search keys).
 
 ### Getting deals onto your calendar
 

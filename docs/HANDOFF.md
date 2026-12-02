@@ -14,6 +14,20 @@ Template:
 
 ---
 
+## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring`
+
+**Did:** Added time-bounded deal goals. Users can create them from the Monitoring tab or ask the chat agent to watch for a query, list/stop goals, and see snapshot matches. Goals and match history persist through the existing local-file/Postgres store. Matches can be explicitly added to the calendar through the existing VirusTotal gate. Added `python -m calendeal.main monitor` and a daily GitHub Actions workflow. The workflow fetches RSS deals, then runs a constrained LLM agent per active goal; if the snapshot has no clear fit, it can call one focused web search (Tavily when configured), at most once per goal every three days. That agent has no calendar-write or messaging tools.
+
+**Left / next:** Add the Render External Database URL as the GitHub Actions `DATABASE_URL` secret, then run the workflow manually once. The scheduled workflow only starts after merge to the default branch. Add focused tests for goal expiry, deduplication, persistence, matching, and calendar gating before merging.
+
+Deployment follow-up checklist for the next agent: [`DEPLOYMENT_HANDOFF.md`](DEPLOYMENT_HANDOFF.md).
+
+**Broken or unsure:** No tests were added or run in this session. Matches are shown the next time the user opens the Monitoring tab; there is no push/email/SMS alert. The scheduled workflow needs `DATABASE_URL` (Render's External Database URL), plus `DEEPSEEK_API` and `TAVILY_API_KEY` secrets.
+
+**Files touched:** `.github/workflows/deal-monitoring.yml`, `README.md`, `app/app.py`, `calendeal/agent.py`, `calendeal/main.py`, `calendeal/monitoring.py` (new), `calendeal/sources/local_search.py`, `calendeal/store.py`, `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`, `docs/HANDOFF.md`, `docs/PRIORITIES.md`.
+
+---
+
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/langsmith-tracing`
 
 **Did:** (1) **VirusTotal now runs right before a deal is added** to a calendar (D23): `middleware.check_before_add()` in the agent's `add_to_calendar`, the app's Add button, and auto-add. Flagged links are blocked with a message; unknown links are added as "not yet safety-checked". `add_to_calendar` also refuses ended deals given by id (it didn't before). (2) **`scripts/guardrail_check.py`**: 10 attacks on the real LLM (Reject/Approve, weekly limit, "buy it", "text my roommate", prompt injection in a deal, live VirusTotal block, flagged link, ended deal, invented local deals), each a scored LangSmith trace tagged `guardrail-check`. **10/10 held** on DeepSeek; details in `EVALUATION.md`. Tests can't reach VirusTotal or LangSmith (`tests/conftest.py`). 96 tests.
