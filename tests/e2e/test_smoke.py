@@ -118,3 +118,33 @@ def test_header_tabs_one_row_at_375px(browser, app_url, playwright):
             _header_is_one_clear_row(page, f"{width}px")
         finally:
             context.close()
+
+
+def _all_at_least_44(locator, what, where):
+    n = locator.count()
+    assert n, f"no {what} found on {where}"
+    for i in range(n):
+        el = locator.nth(i)
+        if el.is_visible():
+            h = el.bounding_box()["height"]
+            assert h >= 44, f"{what} #{i} is {h:.0f}px tall on {where}"
+
+
+def test_tap_targets_are_44px(page_on):
+    """QA layout-a11y-3: tabs, category chips, per-deal buttons and subscribe buttons are thumb-sized."""
+    name, page = page_on
+    if name == "Desktop Chrome":
+        return  # the 44px rules are for touch screens
+    _all_at_least_44(page.get_by_role("tab"), "tab", name)
+    _all_at_least_44(page.locator("label").filter(has=page.locator("input[type=checkbox]")), "checkbox label", name)
+    sign_up(page, f"E2E Taps {name}")
+    expect(page.locator(".sub.step")).to_be_visible(timeout=30_000)
+    _all_at_least_44(page.locator(".sub.step .subbtn"), "subscribe button", name)
+    add_first_picks(page, 1)
+    page.get_by_role("tab", name="Calendar").click()
+    expect(page.locator("#calendar-deals .deal")).to_have_count(1, timeout=30_000)
+    _all_at_least_44(page.locator("#calendar-deals .deal .gcal"), "+ Google Calendar", name)
+    go = page.locator("#calendar-deals .deal .go")
+    if go.count():
+        _all_at_least_44(go, "Get deal", name)
+    _all_at_least_44(page.locator(".sub .subbtn"), "subscribe button", name)

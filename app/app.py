@@ -152,9 +152,13 @@ button.lg {font-family: var(--display); font-size: 17px !important;}
              border: 2px dashed var(--ink); border-radius: 8px; padding: 2px 8px;}
 .deal .tag {font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--paper);
             border: 1px solid rgba(23,24,43,.25);}
-.deal .go {margin-left: auto; font-weight: 800; font-size: 14px; color: #fff !important; background: var(--blue);
-           border: 2px solid var(--ink); border-radius: 999px; padding: 4px 12px; text-decoration: none !important;
-           box-shadow: 2px 2px 0 var(--ink);}
+/* per-deal buttons: 44px tall, "+ Google Calendar" is its own secondary button (QA layout-a11y-3) */
+.deal .go, .deal .gcal {display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;
+                        padding: 0 16px; text-decoration: none !important; border: 2px solid var(--ink); border-radius: 999px;
+                        font-weight: 800; font-size: 14px; box-shadow: 2px 2px 0 var(--ink);}
+.deal .go {margin-left: auto; color: #fff !important; background: var(--blue);}
+.deal .gcal {margin-left: 0; background: #fff; color: var(--ink) !important;}
+.deal .foot {row-gap: 8px;}
 .deal .warn {display: block; margin-top: 8px; font-size: 12px; opacity: .6;}
 .empty {text-align: center; padding: 28px 18px; border: 2px dashed var(--ink); border-radius: 18px; opacity: .75;}
 
@@ -178,6 +182,7 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
       padding: 14px 16px; margin: 10px 2px;}
 .sub .subbtn {display: block; text-align: center; padding: 10px; margin: 8px 0; border-radius: 999px; border: 2px solid var(--ink);
               background: var(--blue); color: #fff !important; text-decoration: none; font-weight: 800; box-shadow: 2px 2px 0 var(--ink);}
+.sub .subbtn {display: flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;}  /* 44px tap target (QA layout-a11y-3) */
 .sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
@@ -191,7 +196,6 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
   .phone-only {display: block;}
   .desktop-only {display: none !important;}
 }
-.deal .gcal {font-size: .85em; font-weight: 700; margin-left: 8px;}
 
 /* chat */
 .bubble-wrap {margin-top: 40px !important; height: calc(100% - 40px) !important;}  /* keep the first bubble clear of the chat's title */
