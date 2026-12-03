@@ -73,6 +73,7 @@ def stop(user: str, goal_id: str) -> bool:
     for goal in goals:
         if goal.get("id") == goal_id and goal.get("active", True):
             goal["active"] = False
+            goal.pop("seen_deal_ids", None)
             found = True
     if found:
         store.save_goals(user, goals)
@@ -281,6 +282,7 @@ def check_user(user: str, profile: UserProfile, deals: list[Deal], today: date |
             continue
         if end_date < today:
             goal["active"] = False
+            goal.pop("seen_deal_ids", None)
             changed = True
             continue
 

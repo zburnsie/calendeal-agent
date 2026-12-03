@@ -391,7 +391,7 @@ def monitoring_view(session: dict):
     sections = []
     for goal in saved_goals:
         goal_end = monitoring.goal_end(goal) or date.min  # a bad row shows no matches instead of crashing
-        status = ("Stopped" if not goal.get("active", True) else "Expired" if goal_end < as_of else "Watching")
+        status = ("Expired" if goal_end < as_of else "Stopped" if not goal.get("active", True) else "Watching")
         matches = []
         for row in goal.get("matches", []):
             deal = Deal.from_dict(row["deal"])

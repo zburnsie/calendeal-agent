@@ -289,3 +289,29 @@ def test_generic_deal_words_are_ignored(query):
 def test_goal_of_only_generic_words_is_rejected():
     with pytest.raises(ValueError):
         monitoring.create("A", "cheap deals on sale", 7, TODAY)
+
+
+# ---------- monitoring-1 review: inactive goals drop their seen list; expired shows Expired ----------
+
+def test_seen_list_is_dropped_when_a_goal_stops_or_expires():
+    p = user("A")
+    stopped = monitoring.create("A", "laptop", 7, TODAY)
+    expiring = monitoring.create("A", "laptop stand", 3, TODAY)
+    monitoring.check_user("A", p, laptops(4), TODAY)
+    assert all("seen_deal_ids" in g for g in store.goals("A"))
+    monitoring.stop("A", stopped["id"])
+    monitoring.check_user("A", p, laptops(4), TODAY + timedelta(days=10))
+    goals = {g["id"]: g for g in store.goals("A")}
+    assert not goals[expiring["id"]]["active"]
+    assert "seen_deal_ids" not in goals[stopped["id"]] and "seen_deal_ids" not in goals[expiring["id"]]
+
+
+def test_expired_goal_shows_expired_after_a_check(app, monkeypatch):
+    p = user("A")
+    monitoring.create("A", "laptop", 7, TODAY)
+    later = TODAY + timedelta(days=8)
+    monitoring.check_user("A", p, laptops(2), later)
+    monkeypatch.setattr(app, "today", lambda: later)
+    view, _, goals = app.monitoring_view({"profile": p})
+    assert "Expired ·" in view and "Stopped" not in view
+    assert goals["choices"] == []
