@@ -10,7 +10,7 @@ No extra dependency: the format is simple enough to write by hand (RFC 5545).
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from calendeal.models import Deal
@@ -82,7 +82,29 @@ def to_vevent(deal: Deal, reminder_minutes: int, stamp: str) -> list[str]:
     return lines
 
 
-def build_ics(deals: list[Deal], calendar_name: str | None = None) -> str:
+def placeholder_event(stamp: str, today: date | None = None) -> list[str]:
+    """One all-day "you're connected" event for an empty subscribe feed.
+
+    A calendar file needs at least one item (RFC 5545), and Google Calendar refuses to subscribe to one
+    without ("Unable to add calendar"). People subscribe before adding deals, so the feed is often empty.
+    It disappears as soon as a real deal is added.
+    """
+    day = today or date.today()
+    return [
+        "BEGIN:VEVENT",
+        "UID:connected@calendeal",
+        f"DTSTAMP:{stamp}",
+        f"DTSTART;VALUE=DATE:{day:%Y%m%d}",
+        f"DTEND;VALUE=DATE:{day + timedelta(days=1):%Y%m%d}",
+        "SUMMARY:CalenDeal is connected",
+        "DESCRIPTION:Deals you add in CalenDeal will show up on this calendar. This note goes away once you add one.",
+        "TRANSP:TRANSPARENT",
+        "END:VEVENT",
+    ]
+
+
+def build_ics(deals: list[Deal], calendar_name: str | None = None, placeholder: bool = False) -> str:
+    """The calendar file. placeholder=True adds a "you're connected" event when there are no deals (subscribe feed)."""
     name = calendar_name or os.getenv("CALENDEAL_CALENDAR_NAME", "CalenDeal Agent")
     tz = os.getenv("CALENDEAL_TIMEZONE", "America/Denver")
     minutes = int(os.getenv("CALENDEAL_REMINDER_MINUTES", "720"))
@@ -102,6 +124,8 @@ def build_ics(deals: list[Deal], calendar_name: str | None = None) -> str:
     ]
     for d in deals:
         lines += to_vevent(d, minutes, stamp)
+    if placeholder and not deals:
+        lines += placeholder_event(stamp)
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(l) for l in lines) + "\r\n"
 

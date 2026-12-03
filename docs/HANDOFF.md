@@ -14,6 +14,12 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/google-empty-feed`
+**Did:** Fixed Google Calendar's "Unable to add calendar. Check link." The subscribe feed for a calendar with no deals had zero events, which isn't a valid calendar file (RFC 5545 needs at least one item); Apple tolerates it, Google refuses it. People subscribe *before* adding deals (the app tells them to), so everyone on Google hit this. Now an empty feed has one all-day "CalenDeal is connected" event that disappears once a real deal is added (`ics.placeholder_event`, feed only; the download file is unchanged). Also: the subscribe boxes now say to do Google once on a computer (the Google Calendar phone app can't subscribe) and how to add by URL. 131 tests.
+**Left / next:** After deploy, re-test on Google: Settings → Add calendar → From URL with your link, on a computer. Google refreshes subscribed calendars every few hours, so new deals show up late.
+**Broken or unsure:** Haven't seen Google accept it yet (needs the deploy). What we found testing on the hosted app: the failing link was the default "Example Student" profile (0 deals); a link for a profile with deals (Grocery Saver Gabe, 1 deal) is a valid file and should add fine. Each saved name has its own link: add deals under the same name whose link you subscribe to. Apple showed events right away because it was subscribed to a profile with deals and refreshes faster. The placeholder is fixed text, not a deal: no link, not saved to the user's calendar, not seen by the agent, so it doesn't bypass the middleware/HITL. If the team would rather not show it, alternatives: a time-zone-only file (valid, but untested with Google) or telling Google users to add a deal before subscribing.
+**Files touched:** `calendeal/ics.py`, `calendeal/feed.py`, `app/app.py`, `tests/test_feed.py`, `tests/test_ui.py`, `docs/HANDOFF.md`.
+
 ## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring-relevance`
 
 **Did:** Tightened noisy goal matches. Retrieval now considers at most 12 candidates; a goal-specific relevance pass keeps at most 3 direct matches per check and 8 currently active matches per goal. Existing legacy results are hidden until re-screened; the scheduled agent requalifies them and keeps only the best direct fits. With no LLM, matching falls back to strict goal-term overlap. The Monitoring tab now hides unqualified and expired results.

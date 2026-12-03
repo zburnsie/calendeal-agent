@@ -533,7 +533,8 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         return ('<div class="sub step"><span class="stepno">1</span><b>Connect your phone calendar first</b>'
                 '<p class="meta">One time. Every deal you add below then shows up there by itself.</p>'
                 f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">Apple Calendar</a>{google}</div>'
-                '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
+                '<p class="meta">Google: do it once on a computer (the Google Calendar phone app can\'t subscribe). '
+                'Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
     local_note = "" if lk["public"] else (
         '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
         "computer can subscribe now; Google Calendar needs the app online (e.g. Hugging Face) first.</p>")
@@ -548,6 +549,9 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         "(Apple checks about hourly; Google can take a few hours).</p>"
         f'<a class="subbtn" href="{e(lk["apple"])}">Subscribe in Apple Calendar</a>'
         f"{google_btn}"
+        '<p class="meta"><b>Google:</b> do this once on a computer, since the Google Calendar phone app can\'t subscribe. '
+        "If the button doesn't work, go to calendar.google.com → Settings → Add calendar → From URL and paste the link "
+        "below. It then syncs to your phone on its own.</p>"
         f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
         '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
         f"{local_note}</div>"
