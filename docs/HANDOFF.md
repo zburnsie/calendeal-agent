@@ -20,6 +20,12 @@ Template:
 **Broken or unsure:** `guardrail_check.py` prints a LangSmith deprecation warning for feedback without a session id; scores still save.
 **Files touched:** `calendeal/vectorstore.py`, `tests/test_vectorstore.py`, `docs/HANDOFF.md`.
 
+## 2026-12-03 — Olivia (+ Claude) — branch `olivia/google-calendar-mobile`
+**Did:** Fixed Google Calendar on phones (Google can't subscribe from its phone apps at all, so phones now get send-yourself-the-link steps and a per-deal "+ Google Calendar" add; D25). Built Playwright browser tests (iPhone 15, Pixel 7, Desktop) and CI for every PR, plus the `/qa-cycle` agent team (tester → reviewer → designer → engineer → re-review; D26, `docs/QA_LOOP.md`). Ran the first cycle on everything incl. Spencer's deal monitoring: 17 fixes with tests, including two privacy holes (any student's data was reachable by name). Report: `docs/qa/2026-12-03-calendar-mobile.md`.
+**Left / next:** Team decisions in the report (name-only login, turning on the monitoring cron, Monitoring layout). Tessa's PR #18 is merged into main and into this branch. After deploy, check the phone Google steps and the "+ Google Calendar" buttons on a real Android and iPhone.
+**Broken or unsure:** Not tested on real devices, only Playwright emulation. Anyone who types another student's exact name still gets into her profile (7b, needs a decision).
+**Files touched:** `app/app.py`, `calendeal/{feed,store,monitoring,matcher,agent,main}.py`, `tests/` (+ `tests/e2e/`), `.claude/`, `.github/workflows/tests.yml`, docs.
+
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/google-empty-feed`
 **Did:** Fixed Google Calendar's "Unable to add calendar. Check link." The subscribe feed for a calendar with no deals had zero events, which isn't a valid calendar file (RFC 5545 needs at least one item); Apple tolerates it, Google refuses it. People subscribe *before* adding deals (the app tells them to), so everyone on Google hit this. Now an empty feed has one all-day "CalenDeal is connected" event that disappears once a real deal is added (`ics.placeholder_event`, feed only; the download file is unchanged). Also: the subscribe boxes now say to do Google once on a computer (the Google Calendar phone app can't subscribe) and how to add by URL. 131 tests.
 **Left / next:** After deploy, re-test on Google: Settings → Add calendar → From URL with your link, on a computer. Google refreshes subscribed calendars every few hours, so new deals show up late.

@@ -74,12 +74,19 @@ def cmd_monitor(args) -> None:
     from calendeal import monitoring, snapshot
     from calendeal.models import Deal
 
-    today = date.fromisoformat(args.today) if args.today else None
+    try:
+        today = date.fromisoformat(args.today) if args.today else None
+    except ValueError:
+        raise SystemExit(f"--today must be a date like 2026-12-02, not {args.today!r}.")
     if not monitoring.has_active_goals(today):
         print("No active deal goals; skipping source fetch.")
         return
     if args.snapshot:
-        deals = snapshot.load(args.snapshot)
+        try:
+            deals = snapshot.load(args.snapshot)
+        except (OSError, ValueError, KeyError) as e:
+            raise SystemExit(f"Couldn't load snapshot {args.snapshot!r}: {type(e).__name__}. "
+                             "Use 'latest', a saved date, or a path.")
         print(f"Loaded {len(deals)} deal(s) from snapshot {args.snapshot}")
     else:
         from calendeal.sources import fetch_all

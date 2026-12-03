@@ -17,6 +17,8 @@ Tools:
 """
 from __future__ import annotations
 
+import re
+from dataclasses import replace
 from datetime import date
 
 from langchain.agents import create_agent
@@ -95,6 +97,28 @@ NUDGE = ("(Your last reply was empty. Respond to my previous message: call a too
 FALLBACK_REPLY = "Sorry, I didn't catch that. Could you say it another way?"
 
 
+# Search-only chat (no AI key) talks to students, not developers: plain words, no deal ids.
+SEARCH_ONLY_NOTE = ("Chat can only search deals right now (no AI key), so it can't change your calendar "
+                    "or see what's on it. To add your picks, use This week. To watch for deals like these, "
+                    "save a goal on Monitoring.")
+NO_GOOD_MATCHES = "No good matches. Try other words, like a store or something you need."
+
+
+def _fmt_plain(deals: list[Deal]) -> str:
+    """Search results for people: like _fmt, without the [deal id] the agent's tools need."""
+    if not deals:
+        return NO_GOOD_MATCHES
+    lines = []
+    for d in deals:
+        line = "- " + re.sub(r"^\[[0-9a-f]+\] ", "", d.short())
+        if d.description:
+            line += f"\n  {d.description[:160]}"
+        if d.link_safe is None and d.url:
+            line += "\n  (link not safety-checked yet)"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _fmt_calendar(deals: list[Deal]) -> str:
     return _fmt(deals) if deals else "The CalenDeal calendar is empty."
 
@@ -108,6 +132,9 @@ class CalenDealAgent:
         self.pool = pool
         self.today = today
         self.thread_id = thread_id or f"{store.slug(profile.name)}-chat"
+        # The matcher returns scored copies (the pool is shared by every session). Keep this user's
+        # copies so an add or approval carries their score and "why you" line.
+        self._scored: dict[str, Deal] = {}
         self.model = model if model is not None else llm.get_model(temperature=0.3)
         self.graph = self._build() if self.model is not None else None
 
@@ -115,27 +142,28 @@ class CalenDealAgent:
     def _tools(self):
         agent = self
 
-        def by_ids(ids: list[str]) -> list[Deal]:
-            wanted = {i.strip("[] ") for i in ids}
-            return [d for d in agent.pool if d.deal_id in wanted]
+        by_ids = agent._by_ids
 
         @tool
         def search_deals(query: str) -> str:
             """Search this week's deals for what the user is asking about (e.g. 'cheap pizza tonight',
             'oil change', 'detergent'). Returns matching deals with their ids."""
-            return _fmt(matcher.search(agent.pool, agent.profile, query, k=6, today=agent.today))
+            return _fmt(agent.remember(matcher.search(agent.pool, agent.profile, query, k=6, today=agent.today)))
 
         @tool
         def weekly_picks() -> str:
             """The deals picked for this user this week based on their profile, with reasons."""
             picks = matcher.match(agent.pool, agent.profile, today=agent.today, model=agent.model)
-            return _fmt(picks)
+            return _fmt(agent.remember(picks))
 
         @tool
         def create_deal_goal(query: str, duration_days: int = 7) -> str:
             """Save a time-bounded goal to watch for deals, e.g. query='sushi' and duration_days=7.
             Use when the user asks to monitor something or be notified about future deals. Maximum 90 days."""
-            goal = monitoring.create(agent.profile.name, query, duration_days, today=agent.today)
+            try:
+                goal = monitoring.create(agent.profile.name, query, duration_days, today=agent.today)
+            except ValueError as e:
+                return f"Not saved: {e}"
             checked = monitoring.check_user(agent.profile.name, agent.profile, agent.pool, agent.today)
             result = next((r for r in checked if r["goal"]["id"] == goal["id"]), None)
             matches = [Deal.from_dict(m["deal"]) for m in result["new_matches"]] if result else []
@@ -242,6 +270,20 @@ class CalenDealAgent:
         return create_agent(self.model, tools=self._tools(), system_prompt=prompt,
                             middleware=middleware, checkpointer=InMemorySaver())
 
+    def remember(self, deals: list[Deal]) -> list[Deal]:
+        """Keep this user's scored copies (e.g. This week's picks) so adds keep their "why you"."""
+        for d in deals:
+            prev = self._scored.get(d.deal_id)
+            if prev and prev.reason and not d.reason:
+                d = replace(d, reason=prev.reason)  # a plain search hit doesn't erase the pick's reason
+            self._scored[d.deal_id] = d
+        return deals
+
+    def _by_ids(self, ids: list[str]) -> list[Deal]:
+        """Deals by id, preferring this user's scored copies over the shared pool's objects."""
+        wanted = {i.strip("[] ") for i in ids}
+        return [self._scored.get(d.deal_id, d) for d in self.pool if d.deal_id in wanted]
+
     # ----- running it -----
     @property
     def config(self) -> dict:
@@ -263,7 +305,7 @@ class CalenDealAgent:
             for r in requests:
                 ids += r.get("args", {}).get("deal_ids", [])
             self._n_pending = max(len(requests), 1)
-            pending = [d for d in self.pool if d.deal_id in {i.strip("[] ") for i in ids}]
+            pending = self._by_ids(ids)
             return {"reply": "Want me to add these to your calendar?", "pending": pending}
         return {"reply": self._reply_text(result), "pending": None}
 
@@ -295,8 +337,7 @@ class CalenDealAgent:
         if self.graph is None:
             # No LLM key: still useful. Plain semantic search, no generation.
             hits = matcher.search(self.pool, self.profile, message, k=6, today=self.today)
-            return {"reply": "(No LLM key set, so here are the closest matching deals.)\n\n" + _fmt(hits),
-                    "pending": None}
+            return {"reply": f"{SEARCH_ONLY_NOTE}\n\n{_fmt_plain(hits)}", "pending": None}
         return self._run({"messages": [{"role": "user", "content": message}]})
 
     @step("approve / reject")

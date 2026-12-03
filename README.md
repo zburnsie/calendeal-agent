@@ -14,6 +14,7 @@ Finds the deals each student would actually use (on things they already buy) and
 | [`docs/EVALUATION.md`](docs/EVALUATION.md) | The 3–4 comparison runs and the metrics |
 | [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md) | Claim → branch → handoff → push → tell the chat |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decision log, open questions, ideas set aside |
+| [`docs/QA_LOOP.md`](docs/QA_LOOP.md) | Playwright tests on phones + the `/qa-cycle` agent team (test → review → fix) |
 | [`docs/LAB_PATTERNS.md`](docs/LAB_PATTERNS.md) | Which class lab each part of the code follows |
 | [`docs/DEPLOYMENT_HANDOFF.md`](docs/DEPLOYMENT_HANDOFF.md) | Remaining review and deployment steps for deal monitoring |
 

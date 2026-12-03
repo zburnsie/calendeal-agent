@@ -4,7 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from calendeal import store
-from calendeal.agent import EMPTY_RETRIES, NUDGE, CalenDealAgent
+from calendeal.agent import EMPTY_RETRIES, NUDGE, SEARCH_ONLY_NOTE, CalenDealAgent
 from calendeal.matcher import Pick, Picks, rerank_with_llm, search
 from calendeal.models import UserProfile
 from calendeal.sources import sample
@@ -80,7 +80,7 @@ def test_agent_without_llm_falls_back_to_search(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     a = CalenDealAgent(UserProfile(name="NoKey"), pool(), today=TODAY)
     out = a.chat("pizza")
-    assert "No LLM key" in out["reply"] and "Pizza" in out["reply"]
+    assert "can't change your calendar" in out["reply"] and "Pizza" in out["reply"]
 
 
 def test_store_remove_dismisses_and_rebuilds_ics():
@@ -140,3 +140,101 @@ def test_my_calendar_steps_aside_when_add_is_in_the_same_step():
     tools = {m.name: m.content for m in a.graph.get_state(a.config).values["messages"] if m.type == "tool"}
     assert tools["my_calendar"].startswith("Not checked separately")
     assert "Pizza" in tools["add_to_calendar"]
+
+
+def test_agent_keeps_why_you_without_writing_on_the_shared_pool(monkeypatch):
+    # QA finding monitoring-7: picks are copies now, so the agent must add its own scored copy
+    # (with the "why you" line) to the calendar, and the shared pool must stay untouched.
+    from dataclasses import replace
+
+    from calendeal import matcher
+    monkeypatch.setattr(matcher, "rerank_with_llm",
+                        lambda c, p, use_llm=True, model=None: [replace(c[0], reason="for you")])
+    shared = pool()
+    me = UserProfile(name="Auto", hitl_mode="auto", interests=["pizza"])
+    pid = matcher.match(shared, me, today=TODAY)[0].deal_id
+    model = ScriptedModel(script=[tool_call("weekly_picks", {}, "c1"),
+                                  tool_call("add_to_calendar", {"deal_ids": [pid]}, "c2"),
+                                  AIMessage(content="Done!")])
+    a = CalenDealAgent(me, shared, model=model, today=TODAY)
+    a.chat("add my best pick")
+    assert [(d.deal_id, d.reason) for d in store.calendar("Auto")] == [(pid, "for you")]
+    assert all(d.reason == "" and d.score == 0.0 for d in shared)
+
+
+
+def _patch_rerank(monkeypatch, reason="for you"):
+    from dataclasses import replace
+
+    from calendeal import matcher
+    monkeypatch.setattr(matcher, "rerank_with_llm",
+                        lambda c, p, use_llm=True, model=None: [replace(c[0], reason=reason)])
+    return matcher
+
+
+def test_a_later_search_does_not_drop_the_why_you(monkeypatch):
+    # Reviewer must_fix (monitoring-7): weekly_picks, then search_deals for the same deal, then add.
+    matcher = _patch_rerank(monkeypatch)
+    shared = pool()
+    me = UserProfile(name="Auto", hitl_mode="auto", interests=["pizza"])
+    top = matcher.match(shared, me, today=TODAY)[0]
+    model = ScriptedModel(script=[tool_call("weekly_picks", {}, "c1"),
+                                  tool_call("search_deals", {"query": top.title}, "c2"),
+                                  tool_call("add_to_calendar", {"deal_ids": [top.deal_id]}, "c3"),
+                                  AIMessage(content="Done!")])
+    CalenDealAgent(me, shared, model=model, today=TODAY).chat("add my best pick")
+    assert [(d.deal_id, d.reason) for d in store.calendar("Auto")] == [(top.deal_id, "for you")]
+
+
+def test_this_week_picks_handed_to_the_agent_keep_the_why_you(monkeypatch):
+    # Reviewer must_fix (monitoring-7): app.find_deals hands its picks to the agent with remember().
+    matcher = _patch_rerank(monkeypatch)
+    shared = pool()
+    me = UserProfile(name="Auto", hitl_mode="auto", interests=["pizza"])
+    picks = matcher.match(shared, me, today=TODAY)
+    model = ScriptedModel(script=[tool_call("add_to_calendar", {"deal_ids": [picks[0].deal_id]}),
+                                  AIMessage(content="Done!")])
+    a = CalenDealAgent(me, shared, model=model, today=TODAY)
+    a.remember(picks)
+    a.chat("add that pick")
+    assert [d.reason for d in store.calendar("Auto")] == ["for you"]
+
+
+# ---------- search-only chat, no AI key (QA finding onboarding-picks-3) ----------
+import re  # noqa: E402
+
+RAW_ID = re.compile(r"\[[0-9a-f]{16}\]")
+
+
+@pytest.fixture
+def search_only(monkeypatch):
+    from calendeal import llm
+    monkeypatch.setattr(llm, "get_model", lambda *a, **k: None)
+    return CalenDealAgent(UserProfile(name="NoKey"), pool(), today=TODAY)
+
+
+def test_search_only_reply_is_plain_and_says_what_chat_cant_do(search_only):
+    for message in ("What's on my calendar?", "Add the pizza deal to my calendar", "oil change"):
+        out = search_only.chat(message)
+        reply = out["reply"]
+        assert out["pending"] is None
+        assert reply.startswith(SEARCH_ONLY_NOTE)
+        assert "can't change your calendar" in reply and "use This week" in reply and "on Monitoring" in reply
+        assert "LLM" not in reply and not RAW_ID.search(reply)
+
+
+def test_search_only_shows_matches_without_ids(search_only):
+    reply = search_only.chat("Look for oil change deals near me")["reply"]
+    assert "Oil change $20 off" in reply and "No good matches" not in reply
+    assert not RAW_ID.search(reply)
+
+
+def test_search_only_says_no_good_matches_only_when_nothing_is_found(search_only):
+    search_only.pool = []  # nothing to search
+    reply = search_only.chat("running shoes")["reply"]
+    assert "No good matches" in reply and "@" not in reply
+
+
+def test_search_only_keeps_exact_hits(search_only):
+    reply = search_only.chat("running shoes")["reply"]
+    assert "Running shoes 40% off" in reply and "No good matches" not in reply
