@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 import gradio as gr  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from calendeal import feed, llm, matcher, monitoring, reminders, scheduling, store  # noqa: E402
+from calendeal import feed, llm, matcher, monitor_dispatch, monitoring, reminders, scheduling, store  # noqa: E402
 from calendeal.agent import CalenDealAgent  # noqa: E402
 from calendeal.middleware import check_before_add  # noqa: E402
 from calendeal.models import CATEGORIES, MAX_DEALS_CAP, Deal, UserProfile  # noqa: E402
@@ -498,6 +498,15 @@ def check_monitoring(session: dict):
                                 "No new matches. Matches only change when new deals come in.")
 
 
+def search_now(session: dict):
+    """Start the GitHub Actions monitoring run (fresh deals for every active goal), with a cooldown."""
+    if not session:
+        return "Fill out the Start tab first."
+    if not store.goals(session["profile"].name):
+        return "Save a deal goal first, then I can search for it."
+    return monitor_dispatch.start()[1]
+
+
 def add_with_note(p: UserProfile, gate, extra: str = "") -> tuple[list[Deal], str]:
     """Add the deals that passed the link check; the note says what was added and why the rest weren't.
 
@@ -835,6 +844,9 @@ def build() -> gr.Blocks:
                 with gr.Row():
                     goal_create = gr.Button("Save deal goal", variant="primary")
                     goal_refresh = gr.Button("Check current deals")
+                # Only shown when the server has GITHUB_ACTIONS_TOKEN (calendeal/monitor_dispatch.py).
+                goal_search_now = gr.Button("Search for new deals now", visible=monitor_dispatch.configured(),
+                                            elem_id="goal-search-now")
                 goal_note = gr.Markdown()
                 goals_html = gr.HTML('<div class="empty">Fill out <b>Start</b> first.</div>')
                 monitor_matches = gr.CheckboxGroup(label="Add matching deals to my calendar", visible=True, elem_id="monitor-matches")
@@ -878,6 +890,7 @@ def build() -> gr.Blocks:
         remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
         goal_create.click(create_goal_ui, [session, goal_query, goal_days],
                           [goal_query, goals_html, monitor_matches, active_goals, goal_note])
+        goal_search_now.click(search_now, session, goal_note)
         goal_refresh.click(check_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
         monitor_tab.select(refresh_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
         monitor_add.click(add_monitor_matches, [session, monitor_matches],

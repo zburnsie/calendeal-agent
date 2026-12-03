@@ -24,6 +24,8 @@ services:
         sync: false               # Render asks for it when you create the Blueprint
       - key: TAVILY_API_KEY
         sync: false
+      - key: GITHUB_ACTIONS_TOKEN # optional: "Search for new deals now" (docs/DEPLOY.md); server-side only
+        sync: false
       - key: DATABASE_URL         # profiles, calendars, subscribe links (survive restarts)
         fromDatabase:
           name: calendeal-db
