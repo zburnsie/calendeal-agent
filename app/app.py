@@ -362,7 +362,7 @@ def about_md(p: UserProfile) -> str:
         days = ", ".join(DAY_LABELS[d] for d in p.free_days) or "any day"
         times = ", ".join(t for t in p.free_times) or "any time"
         rows.append(("Free for in-person deals", f"{days} · {times} (in-person deals get a time on your calendar)"))
-    if p.sms_reminders:
+    if p.sms_reminders and reminders.configured():
         when = " and ".join(reminders.KINDS[k] for k in p.remind_when if k in reminders.KINDS) or "—"
         rows.append(("Text reminders", f"on, to {reminders.mask(p.phone)} ({when})"))
     if p.notes:
@@ -795,7 +795,9 @@ def build() -> gr.Blocks:
                                 "your own calendar, only what you pick here.</small>")
                     free_days = gr.CheckboxGroup(list(DAY_LABELS.values()), label="Days")
                     free_times = gr.CheckboxGroup(list(TIME_LABELS.values()), label="Times")
-                with gr.Accordion("Text reminders (optional)", open=False):
+                # Hidden unless this server can send texts (Twilio set up): no promises we can't keep, and no
+                # phone numbers collected for nothing (D24). The send script and its dry run still work.
+                with gr.Accordion("Text reminders (optional)", open=False, visible=reminders.configured()):
                     sms_on = gr.Checkbox(label="Text me reminders about deals on my CalenDeal calendar")
                     phone = gr.Textbox(label="Your mobile number", placeholder="801-555-0100",
                                        info="Leave empty to keep a number you saved before.")

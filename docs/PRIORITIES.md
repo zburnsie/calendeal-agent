@@ -38,7 +38,7 @@ Status key: ✅ done · 🟡 started · ⬜ not started. Update it when you fini
 | 2.9 | Facebook group / community deal sources (public only) | ⬜ | Check terms first |
 | 2.10 | **Improve the agentic workflow** (Phase 2): weekly autonomous run, multi-step plans, learning from approvals/removals | 🟡 **started** | Time-bounded deal goals added: chat/UI setup, snapshot matching, daily GitHub Actions workflow. **Planning around free times (D27, Tessa):** in-person deals get a time the user is free; the agent finds slots, spreads outings out, and reschedules on request. Feedback learning remains. See `ARCHITECTURE.md` → "Deal goal monitoring" |
 | 2.11 | **Email reminders** for deals on your CalenDeal calendar (opt-in) | ⬜ **next** | Moved up from Tier 3.2 (Olivia, 12-01). Email first |
-| 2.12 | **Text (SMS) reminders** (opt-in) | 🟡 | Built (Tessa, D24): Start tab opt-in, `calendeal/reminders.py`, `scripts/send_reminders.py` (dry run by default). Twilio trial = verified numbers only; run by hand for now. Needs a real Twilio send + a team call on a daily timer |
+| 2.12 | **Text (SMS) reminders** (opt-in) | ⏸ **later** | Built (Tessa, D24): `calendeal/reminders.py`, `scripts/send_reminders.py` (dry run by default). **Hidden in the app for now** (12-03): a Twilio trial can't send our own message text (error 572006), so the Start tab option only shows when Twilio is set up on that server. **To turn it on later:** paid Twilio account (~$20) + A2P 10DLC registration, put `TWILIO_*` in Render's environment, then decide on a daily timer. Cost/benefit in `PRODUCT_SPEC.md` |
 
 ## Tier 3 — nice to have
 

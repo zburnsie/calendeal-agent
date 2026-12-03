@@ -260,3 +260,17 @@ def test_free_times_are_saved_and_come_back_in_the_form(temp_users, monkeypatch)
 def test_card_shows_the_planned_time():
     d = Deal("Taco BOGO", "Taco Spot", TODAY, TODAY, channel="in store", when=f"{TODAY.isoformat()}T18:00")
     assert "6 pm" in app.card(d)
+
+
+# ----- text reminders are only offered when this server can send them (D24) -----
+
+def test_text_reminders_hidden_without_twilio(monkeypatch):
+    for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"):
+        monkeypatch.delenv(k, raising=False)
+    assert not app.reminders.configured()
+    from calendeal.models import UserProfile
+    p = UserProfile(name="P", sms_reminders=True, phone="+18015550100")
+    assert "Text reminders" not in app.about_md(p)
+    for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"):
+        monkeypatch.setenv(k, "x")
+    assert app.reminders.configured() and "Text reminders" in app.about_md(p)

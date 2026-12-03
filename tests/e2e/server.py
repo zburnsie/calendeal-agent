@@ -43,6 +43,9 @@ def offline_env(port: int, users_dir: str) -> dict:
         "CALENDEAL_PUBLIC_URL": PUBLIC_URL,
         "CALENDEAL_APP_SOURCES": "sample",
         "HOST": "127.0.0.1", "PORT": str(port), "PYTHONUNBUFFERED": "1",
+        # Placeholder Twilio settings so the Start tab shows "Text reminders" (hidden when a server can't
+        # send texts, D24). The app never sends a text; only scripts/send_reminders.py --send does.
+        "TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "test", "TWILIO_FROM_NUMBER": "+15005550006",
     })
     return env
 
