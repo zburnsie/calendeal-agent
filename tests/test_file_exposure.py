@@ -56,5 +56,12 @@ def test_ics_download_is_a_temp_copy_outside_user_data(users_dir):
     assert not path.resolve().is_relative_to(users_dir.resolve())
     assert not path.resolve().is_relative_to((app.ROOT / "data").resolve())
     assert path.read_text().startswith("BEGIN:VCALENDAR")
-    other = app.calendar_view({"profile": p})[2]
-    assert Path(other) != path  # one file per request, never a fixed name-keyed path
+    root = path.parent.parent
+    folders = set(root.iterdir())
+    again = Path(app.calendar_view({"profile": p})[2])
+    assert again == path and set(root.iterdir()) == folders  # same file per user, no new folder per call
+    q = UserProfile(name="Someone Else")
+    store.save_profile(q)
+    theirs = Path(app.calendar_view({"profile": q})[2])
+    assert theirs.parent != path.parent and theirs.parent.parent == root
+    assert store.slug("Victim") not in str(path)  # the folder name doesn't reveal whose calendar it is

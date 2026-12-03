@@ -644,7 +644,7 @@ def decide(session: dict, approve: bool, history: list):
 # ---------- layout ----------
 
 def build() -> gr.Blocks:
-    with gr.Blocks(title="CalenDeal") as demo:
+    with gr.Blocks(title="CalenDeal", delete_cache=(86400, 86400)) as demo:  # Gradio clears its file cache daily
         session = gr.State(None)
         gr.HTML(BRAND)
         gr.Markdown(f"<small>{status_note()}</small>", elem_classes="status")
@@ -762,7 +762,7 @@ def make_api():
 
     api = feed.add_routes(FastAPI())  # feed route first: the Gradio mount at "/" catches everything else
     # No allowed_paths: nothing in data/ is served as a static file (user data lives in data/users/).
-    # The .ics download is a per-request temp copy that Gradio caches and serves itself.
+    # The .ics download is a per-user temp copy outside data/users that Gradio caches and serves itself.
     return gr.mount_gradio_app(api, build(), path="/", theme=THEME, css=CSS)
 
 
