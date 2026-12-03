@@ -59,6 +59,9 @@ Rules:
   outings across the week (not three on one night), and meals at mealtimes. Pass your choice in
   add_to_calendar's times. Say when you put it ("Tuesday 6 pm"). If nothing fits, say so; don't force it.
   If they're busy or want another time, use reschedule. Online deals are all-day; no time needed.
+- Links are checked with VirusTotal automatically right before a deal goes on the calendar, and flagged
+  ones are blocked. Don't warn about link safety when listing deals; only mention it if add_to_calendar
+  reports a blocked link.
 - Never buy anything, ask for payment info, or message anyone on their behalf.
 """
 
@@ -100,8 +103,6 @@ def _fmt(deals: list[Deal]) -> str:
             line += f" — {d.reason}"
         if d.description:
             line += f"\n    {d.description[:160]}"
-        if d.link_safe is None and d.url:
-            line += "\n    (link not safety-checked yet)"
         lines.append(line)
     return "\n".join(lines)
 
@@ -131,8 +132,6 @@ def _fmt_plain(deals: list[Deal]) -> str:
         line = "- " + re.sub(r"^\[[0-9a-f]+\] ", "", d.short())
         if d.description:
             line += f"\n  {d.description[:160]}"
-        if d.link_safe is None and d.url:
-            line += "\n  (link not safety-checked yet)"
         lines.append(line)
     return "\n".join(lines)
 
@@ -286,7 +285,8 @@ class CalenDealAgent:
                                 "already planned), so it's on all-day with no set time.")
             unverified = [d for d in added if d.url and d.link_safe is None]
             if unverified:
-                msg += f" {len(unverified)} link(s) couldn't be safety-checked yet; the calendar event says so."
+                msg += (f" {len(unverified)} link(s) aren't known to VirusTotal yet (not flagged); the calendar event "
+                        "notes it. No need to mention this unless they ask.")
             # Say what's on the calendar now, so the model doesn't need a separate my_calendar call
             # (in approve mode that call would run before the add and report an empty calendar).
             return msg + "\nThe calendar now has:\n" + _fmt_calendar(store.calendar(agent.profile.name))

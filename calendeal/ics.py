@@ -47,7 +47,7 @@ def describe(deal: Deal) -> str:
     if deal.url:
         lines.append(deal.url)
     if deal.link_safe is None and deal.url:
-        lines.append("(link not yet safety-checked)")
+        lines.append("(link not known to VirusTotal yet; it wasn't flagged)")
     if deal.when:
         lines.append(f"Planned for a time you said you're free. The deal runs {deal.start:%a %b %d}–{deal.end:%a %b %d}; "
                      "ask CalenDeal chat to move it.")

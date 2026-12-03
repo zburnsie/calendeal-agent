@@ -238,3 +238,11 @@ def test_search_only_says_no_good_matches_only_when_nothing_is_found(search_only
 def test_search_only_keeps_exact_hits(search_only):
     reply = search_only.chat("running shoes")["reply"]
     assert "Running shoes 40% off" in reply and "No good matches" not in reply
+
+
+def test_search_results_do_not_nag_about_unchecked_links():
+    # links are checked right before a deal goes on the calendar (D23), so listing deals shouldn't warn
+    from calendeal.agent import _fmt, _fmt_plain
+    d = sample.fetch()[0]
+    d.url, d.link_safe = "https://shop.example", None
+    assert "safety" not in _fmt([d]) and "safety" not in _fmt_plain([d])

@@ -106,4 +106,4 @@ def test_agent_notes_unverified_links(tmp_path, monkeypatch):
     d = deal("Pizza", "https://pizza.example")
     msg = agent_add([d], [d.deal_id], "Gate3")
     assert [x.title for x in store.calendar("Gate3")] == ["Pizza"]
-    assert "couldn't be safety-checked yet" in msg
+    assert "aren't known to VirusTotal yet" in msg

@@ -32,7 +32,8 @@ def test_card_pieces():
     assert 'class="ends soon">Ends today' in html
     assert "Get deal" in html and "Why you:" in html
     assert "Nike &lt;Outlet&gt;" in html                              # still escaped
-    assert "not safety-checked" in html                               # link_safe is None
+    assert "VirusTotal" not in html                                   # suggestions: checked when added (D23)
+    assert "not known to VirusTotal" in app.card(d, google=True)      # on the calendar, still unknown
 
 
 def test_card_without_extras():

@@ -329,7 +329,10 @@ def card(d: Deal, google: bool = False) -> str:
     tags = "".join(f'<span class="tag">{e(t)}</span>' for t in (d.category or "deal", d.channel) if t)
     code = f'<span class="code">{e(d.promo_code)}</span>' if d.promo_code else ""
     link = f'<a class="go" href="{e(d.url)}" target="_blank" rel="noopener">Get deal →</a>' if d.url else ""
-    warn = '<span class="warn">⚠ Link not safety-checked yet</span>' if d.url and d.link_safe is None else ""
+    # Links are checked right before they go on the calendar (D23), so a suggestion hasn't been checked
+    # yet by design. Only a deal already on the calendar whose link VirusTotal didn't know gets a note.
+    warn = ('<span class="warn">⚠ Link not known to VirusTotal yet</span>'
+            if google and d.url and d.link_safe is None else "")
     why = f'<div class="why"><b>Why you:</b> {e(d.reason)}</div>' if d.reason else ""
     desc = f'<p class="desc">{e(d.description[:180])}</p>' if d.description else ""
     if google:
