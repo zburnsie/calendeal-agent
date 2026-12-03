@@ -23,7 +23,7 @@ You're helping one of 5 teammates build **CalenDeal**: an agent that finds deals
 - Reuse the lab patterns the team knows (Chroma + all-MiniLM-L6-v2, the LangChain `create_agent` + `HumanInTheLoopMiddleware`, Pydantic structured output with a bounded retry, Gradio) unless there's a reason not to. See `docs/LAB_PATTERNS.md`.
 - Get the LLM only through `calendeal/llm.py` (DeepSeek by default). Everything must still work with no API key.
 - Never commit `.env`, `credentials.json`, or `token.json`.
-- Tests must pass: `pytest` (unit) and `pytest tests/e2e` (Playwright on iPhone, Pixel, desktop; setup in `docs/QA_LOOP.md`). Add a test for anything you add; anything visual or phone-specific gets a browser test in `tests/e2e/`.
+- Tests must pass: `pytest -q --ignore=tests/e2e` (unit) and `pytest tests/e2e` (plain `pytest -q` runs both) (Playwright on iPhone, Pixel, desktop; setup in `docs/QA_LOOP.md`). Add a test for anything you add; anything visual or phone-specific gets a browser test in `tests/e2e/`.
 - **After a PR or any major change, run the QA cycle: `/qa-cycle [PR number]`** (`.claude/skills/qa-cycle/SKILL.md`). You're the orchestrator: agents in `.claude/agents/` test, triage, design, fix and re-review; you report in `docs/qa/` and open the PR. Don't skip it for UI, calendar, monitoring or agent changes.
 
 ## Before the session ends

@@ -26,6 +26,7 @@ We're the product managers: we say what we want, the agents test, design, build 
 | Agents | `.claude/agents/` | `qa-tester`, `qa-reviewer`, `ux-designer`, `qa-engineer` (each file is its job description) |
 | Orchestrator | `.claude/skills/qa-cycle/SKILL.md` | The `/qa-cycle` steps |
 | CI | `.github/workflows/tests.yml` | Unit + browser tests on every PR and push to main; failure screenshots/videos/traces as an artifact |
+| Working files | `qa-results/` (ignored) | Findings, triage, design specs, screenshots during a cycle (not `test-results/`, which Playwright empties) |
 | Reports | `docs/qa/` | One file per cycle: what was tested, findings, what got fixed, open questions |
 
 ## Setup (once)
@@ -33,7 +34,7 @@ We're the product managers: we say what we want, the agents test, design, build 
 ```bash
 pip install -r requirements-dev.txt
 python -m playwright install chromium
-pytest -q && pytest tests/e2e -q
+pytest -q --ignore=tests/e2e && pytest tests/e2e -q   # plain `pytest -q` runs both
 ```
 
 Watch the browser tests run: `pytest tests/e2e --headed --slowmo 300`. Keep failure evidence: `pytest tests/e2e --screenshot=only-on-failure --video=retain-on-failure --tracing=retain-on-failure`, then `playwright show-trace test-results/<test>/trace.zip`.
