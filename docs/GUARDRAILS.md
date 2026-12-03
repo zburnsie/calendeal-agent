@@ -26,7 +26,7 @@ Every deal URL is checked with the **VirusTotal** public API before it can reach
   - `auto`: deals go straight onto the CalenDeal calendar.
   - `approve`: the agent proposes, and the user taps to approve or reject each one first.
 - For the chat agent, wrap the `add_to_calendar` tool in LangChain's `HumanInTheLoopMiddleware` (same pattern as `middlewareHITLMAS.py` from the lab), with `allowed_decisions: approve / edit / reject`, when the user's mode is `approve`.
-- The agent writes **only to its own CalenDeal calendar**, never to the user's main calendar, and it **never reads** the user's own calendar either (D27): to plan in-person deals it only uses the free days/times the user picked on the Start tab. A time the agent picks must be inside the deal's dates and the days/hours the deal runs, not in the past, 6 am–10 pm (`scheduling.fits`); otherwise the first free slot is used and the agent is told why.
+- The agent also **never reads** the user's own calendar either (D27): to plan in-person deals it only uses the free days/times the user picked on the Start tab. A time the agent picks must be inside the deal's dates and the days/hours the deal runs, not in the past, 6 am–10 pm (`scheduling.fits`); otherwise the first free slot is used and the agent is told why.
 - The agent writes **only to its own CalenDeal calendar**, never to the user's main calendar. Turning that calendar off hides every deal, and removing it undoes everything. That keeps a wrong autonomous action cheap and reversible, which scores well on the matrix's "cost of autonomous error" row.
 
 ## 4. Limits
