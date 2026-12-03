@@ -8,8 +8,10 @@ from datetime import date, timedelta
 import pytest
 
 from calendeal import main as cli
-from calendeal import matcher, monitoring, store
+from calendeal import llm, matcher, monitoring, store
 from calendeal.models import Deal, UserProfile
+from calendeal.sources import sample
+from tests.fakes import StubStructured
 
 TODAY = date(2026, 12, 2)
 
@@ -325,3 +327,23 @@ def test_add_selected_on_this_week_uses_the_same_counts(app):
     note = app.add_selected({"profile": p, "picks": six}, [d.deal_id for d in six])[3]
     assert "Added 3 deal(s)" in note and "1 was already on your calendar" in note
     assert "2 not added: your calendar is full (limit 8)" in note and "subscribed" in note
+
+
+# ---------- monitoring-7: goal reasons never land on the shared pool ----------
+
+SAMPLE_TODAY = date(2026, 11, 22)  # the sample deals are built around this day
+
+
+def test_check_user_does_not_write_reasons_on_the_shared_pool(monkeypatch):
+    # QA finding monitoring-7: the goal check's "why" line must land on the user's saved match only.
+    pick = monitoring.GoalSelection(picks=[monitoring.GoalPick(index=0, reason="oil change for your car")])
+    monkeypatch.setattr(llm, "get_model", lambda *a, **k: StubStructured(pick))
+    pool = sample.fetch()
+    before = [(d.score, d.reason) for d in pool]
+
+    monitoring.create("Ana", "oil change", 7, today=SAMPLE_TODAY)
+    result = monitoring.check_user("Ana", UserProfile(name="Ana"), pool, today=SAMPLE_TODAY, agentic=True)
+
+    saved = result[0]["new_matches"]
+    assert saved and saved[0]["deal"]["reason"] == "oil change for your car"
+    assert [(d.score, d.reason) for d in pool] == before

@@ -493,6 +493,8 @@ def stop_goal_ui(session: dict, goal_id: str):
 
 def find_deals(session: dict):
     session["picks"] = matcher.match(POOL, session["profile"], today=today())
+    if session.get("agent"):
+        session["agent"].remember(session["picks"])  # so a chat add of a pick keeps its "Why you"
     return week_view(session)
 
 
@@ -650,6 +652,16 @@ def remove_selected(session: dict, ids: list[str]):
 
 # ---------- chat ----------
 
+def chat_examples() -> list[str]:
+    """Example chips for the Chat tab. With no AI key chat can only search, so no calendar actions."""
+    if llm.available():
+        return ["What are my best deals this week?", "Any deals on detergent?",
+                "Add the pizza deal to my calendar", "What's on my calendar?",
+                "Look for oil change deals near me"]
+    return ["Movie ticket deals?", "Any winter jacket deals?", "Running shoes on sale?",
+            "Look for oil change deals near me"]
+
+
 def chat(session: dict, message: str, history: list):
     if not session:
         raise gr.Error("Fill out the Start tab first.")
@@ -750,9 +762,7 @@ def build() -> gr.Blocks:
                     yes = gr.Button("✅ Approve", variant="primary")
                     no = gr.Button("✖ No thanks")
                 msg = gr.Textbox(placeholder="Any cheap pizza deals this weekend?", show_label=False)
-                gr.Examples(["What are my best deals this week?", "Any deals on detergent?",
-                             "Add the pizza deal to my calendar", "What's on my calendar?",
-                             "Look for oil change deals near me"], inputs=msg)
+                gr.Examples(chat_examples(), inputs=msg)
 
         form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit,
                 sms_on, phone, when]

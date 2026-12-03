@@ -8,10 +8,14 @@
   3. Boosts: favorite stores, preferred channel, loyal brand.
   4. Rerank: if an LLM key is set (DeepSeek by default, see llm.py), the model picks the final set
      and writes a "why you" line. Structured output via Pydantic, with a bounded retry.
+
+The deal list passed in is shared by every session (app.POOL), so nothing here writes on it: scores
+and reasons go on copies (dataclasses.replace), and those copies are what callers get back.
 """
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date
 
 from pydantic import BaseModel, Field
@@ -63,6 +67,7 @@ def _embed_available() -> bool:
         return False
 
 
+
 @step("semantic search (profile)")
 def retrieve(
     deals: list[Deal],
@@ -81,6 +86,7 @@ def retrieve(
 
     # ---------- 3. boosts ----------
     loyal_brands = {v.lower() for v in profile.brand_loyal.values()}
+    scored = []
     for d, s in zip(deals, scores):
         bonus = 0.0
         if any(st.lower() in d.store.lower() for st in profile.stores):
@@ -89,9 +95,9 @@ def retrieve(
             bonus += 0.15
         if profile.prefers_online and "online" in d.channel.lower():
             bonus += 0.05
-        d.score = round(s + bonus, 4)
+        scored.append(replace(d, score=round(s + bonus, 4)))  # a copy: never score the shared pool
 
-    ranked = sorted(deals, key=lambda d: d.score, reverse=True)
+    ranked = sorted(scored, key=lambda d: d.score, reverse=True)
     return [d for d in ranked if d.score > 0][:top_n]
 
 
@@ -118,9 +124,8 @@ def search(
     if retriever == "auto":
         retriever = "embed" if _embed_available() else "tfidf"
     scores = _embed_scores(deals, query) if retriever == "embed" else _tfidf_scores(deals, query)
-    for d, s in zip(deals, scores):
-        d.score = round(s, 4)
-    ranked = sorted(deals, key=lambda d: d.score, reverse=True)
+    scored = [replace(d, score=round(s, 4)) for d, s in zip(deals, scores)]  # copies, see module doc
+    ranked = sorted(scored, key=lambda d: d.score, reverse=True)
     return [d for d in ranked if d.score > 0][:k]
 
 
@@ -177,8 +182,7 @@ def rerank_with_llm(candidates: list[Deal], profile: UserProfile, use_llm: bool 
     for p in result.picks:
         if 0 <= p.i < len(candidates) and p.i not in seen:
             seen.add(p.i)
-            candidates[p.i].reason = _short(p.reason)
-            chosen.append(candidates[p.i])
+            chosen.append(replace(candidates[p.i], reason=_short(p.reason)))
     if not chosen:
         print("[warn] LLM rerank returned no usable picks; using retrieval order without reasons")
     return chosen[: profile.max_deals_per_week] or candidates[: profile.max_deals_per_week]

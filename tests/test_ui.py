@@ -116,3 +116,20 @@ def test_reminder_settings_validate_the_number(tmp_path, monkeypatch):
         app.reminder_settings("P", True, "", [])          # on, but no number anywhere
     store.save_profile(UserProfile(name="P", sms_reminders=True, phone="+18015550100"))
     assert app.reminder_settings("P", True, "", [])[1] == "+18015550100"  # empty box keeps the saved number
+
+
+# ---------- Chat example chips (QA finding onboarding-picks-3) ----------
+
+ACTION_CHIPS = ("Add the pizza deal to my calendar", "What's on my calendar?")
+
+
+def test_chat_examples_are_search_questions_when_the_ai_is_off(monkeypatch):
+    monkeypatch.setattr(app.llm, "available", lambda: False)
+    chips = app.chat_examples()
+    assert chips and not any(c in chips for c in ACTION_CHIPS)
+    assert all("calendar" not in c.lower() for c in chips)
+
+
+def test_chat_examples_include_actions_when_the_ai_is_on(monkeypatch):
+    monkeypatch.setattr(app.llm, "available", lambda: True)
+    assert all(c in app.chat_examples() for c in ACTION_CHIPS)
