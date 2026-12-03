@@ -4,9 +4,11 @@ from __future__ import annotations
 import re
 import urllib.request
 
+import pytest
+
 from playwright.sync_api import expect
 
-from .helpers import add_first_picks, sign_up
+from .helpers import add_first_picks, sign_up, wait_for_app_css
 
 
 def _is_phone(name: str) -> bool:
@@ -78,3 +80,78 @@ def test_each_calendar_deal_has_a_google_button_that_works_on_phones(page_on):
         box = page.locator(".sub").filter(has_text="Get these deals").first
         _expect_google_phone_steps(box.locator(".gdet"))
         expect(box.locator("code", has_text="calendar.google.com").locator("visible=true")).to_have_count(0)
+
+
+def _copy_page(browser, device, app_url, **context_args):
+    _, spec = device
+    context = browser.new_context(**spec, **context_args)
+    page = context.new_page()
+    page.goto(app_url)
+    page.get_by_role("tab", name="Start").wait_for()
+    wait_for_app_css(page)
+    return context, page
+
+
+def _copy_buttons(page):
+    """(This week copy button, Calendar tab copy button), with the Google block opened on each."""
+    week = page.locator(".sub.step .gdet")
+    if week.get_attribute("open") is None:
+        week.locator("summary").click()
+    expect(week.get_by_role("button", name=re.compile("Copy my calendar link"))).to_be_visible()
+    yield week.locator("button[data-url]")  # by attribute: the name changes to "✅ Link copied"
+    page.get_by_role("tab", name="Calendar").click()
+    cal = page.locator(".sub").filter(has_text="Get these deals").first.locator(".gdet")
+    if cal.get_attribute("open") is None:
+        cal.locator("summary").click()
+    expect(cal.get_by_role("button", name=re.compile("Copy my calendar link"))).to_be_visible()
+    yield cal.locator("button[data-url]")
+
+
+def test_copy_link_works_when_the_clipboard_is_allowed(browser, device, app_url):
+    name, _ = device
+    if not _is_phone(name):
+        return
+    context, page = _copy_page(browser, device, app_url, permissions=["clipboard-read", "clipboard-write"])
+    try:
+        sign_up(page, f"E2E Copy OK {name}")
+        button = next(_copy_buttons(page))
+        url = button.get_attribute("data-url")
+        assert url and "/feed/" in url
+        button.click()
+        expect(button).to_have_text("✅ Link copied")
+        assert page.evaluate("navigator.clipboard.readText()") == url
+        expect(page.locator(".copyfail:visible")).to_have_count(0)
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("why", ["permission-denied", "no-clipboard"])
+def test_copy_link_shows_the_link_when_copy_fails(browser, device, app_url, why):
+    """QA calendar-linking-1: copying is denied, or there's no clipboard at all (in-app browsers, http) ->
+    a visible message + the link in a selectable box, on This week and on the Calendar tab."""
+    name, _ = device
+    if not _is_phone(name):
+        return
+    context, page = _copy_page(browser, device, app_url)  # no clipboard-write permission: writeText rejects
+    if why == "no-clipboard":
+        page.add_init_script("delete Navigator.prototype.clipboard")
+        page.reload()
+        page.get_by_role("tab", name="Start").wait_for()
+        wait_for_app_css(page)
+    try:
+        if why == "no-clipboard":
+            assert page.evaluate("navigator.clipboard === undefined")
+        sign_up(page, f"E2E Copy Fail {name}")
+        for where, button in zip(("This week", "Calendar tab"), _copy_buttons(page)):
+            url = button.get_attribute("data-url")
+            button.click()
+            fail = button.locator("xpath=following-sibling::div[1]")
+            expect(fail).to_be_visible()
+            expect(fail).to_contain_text("Couldn't copy automatically.")
+            box = fail.get_by_role("textbox", name="Your calendar link")
+            expect(box).to_have_value(url)
+            expect(box).to_be_focused()
+            assert box.evaluate("i => i.selectionStart === 0 && i.selectionEnd === i.value.length"), where
+        page.screenshot(path=f"test-results/copy-{why}-{name.replace(' ', '-').lower()}.png", full_page=True)
+    finally:
+        context.close()

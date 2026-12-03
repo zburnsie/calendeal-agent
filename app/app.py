@@ -15,7 +15,6 @@ Set CALENDEAL_TODAY=2026-11-22 to demo an old snapshot as if it were that day.
 from __future__ import annotations
 
 import html
-import json
 import os
 import re
 import sys
@@ -192,6 +191,11 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub .gsteps li {margin: 0 0 10px; padding-left: 2px;}
 .sub .gsteps li::marker {font-family: var(--display); font-weight: 800;}
 .sub .gsteps .subbtn {margin: 8px 0 0 -20px;}  /* buttons span the full card width, not the list indent */
+.sub .copyfail {margin: 8px 0 0;}
+.sub .copyfail[hidden] {display: none;}
+.sub .copyfail p {margin: 0 0 6px; font-size: .9em; color: var(--coral); font-weight: 600;}
+.sub .linkbox {width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; font: 600 13px var(--font-mono, monospace);
+               border: 2px solid var(--ink); border-radius: 12px; background: var(--sun); color: var(--ink);}
 /* Google Calendar can't subscribe from a phone, so phones get a different Google block */
 .phone-only {display: none;}
 @media (hover: none) and (pointer: coarse) {
@@ -569,9 +573,21 @@ def add_selected(session: dict, ids: list[str]):
 
 
 def _copy_btn(lk: dict) -> str:
-    url_js = json.dumps(lk["url"]).replace('"', "&quot;")
-    return (f'<button type="button" class="subbtn alt" onclick="navigator.clipboard&&navigator.clipboard'
-            f'.writeText({url_js}).then(()=>{{this.textContent=\'✅ Link copied\'}})">📋 Copy my calendar link</button>')
+    """Copy-link button. If copying fails (no clipboard in in-app browsers or on http, or permission denied),
+    the link appears in a selectable box right under it (QA calendar-linking-1). The box must stay the
+    button's next sibling."""
+    e = html.escape
+    return (
+        '<button type="button" class="subbtn alt" data-url="' + e(lk["url"]) + '" onclick="'
+        "var b=this,f=b.nextElementSibling,t=b.textContent,"
+        "ok=function(){f.hidden=true;b.textContent='✅ Link copied'},"
+        "no=function(){f.hidden=false;var i=f.querySelector('input');i.focus();i.select();b.textContent=t};"
+        "try{navigator.clipboard.writeText(b.dataset.url).then(ok,no)}catch(x){no()}"
+        '">📋 Copy my calendar link</button>'
+        '<div class="copyfail" hidden role="alert">'
+        "<p><b>Couldn't copy automatically.</b> Tap the link below, choose <b>Select all</b>, then <b>Copy</b>.</p>"
+        f'<input class="linkbox" readonly aria-label="Your calendar link" value="{e(lk["url"])}" onfocus="this.select()">'
+        "</div>")
 
 
 def google_phone_block(lk: dict, open_: bool) -> str:
