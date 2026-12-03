@@ -35,9 +35,23 @@ def test_layout_fits_the_screen(page_on):
     # Every tab is reachable without Gradio's "⋯" overflow menu (the Calendar tab holds the subscribe links)
     for tab in ("Start", "This week", "Calendar", "Monitoring", "Chat"):
         expect(page.get_by_role("tab", name=tab)).to_be_visible()
+    # Compare with the device width: phone browsers widen innerWidth to fit content that's too wide,
+    # so scrollWidth - innerWidth alone can't see an overflow (review of layout-a11y-2).
+    width = page.viewport_size["width"]
+
+    def fits(where):
+        page_width = page.evaluate("Math.max(document.documentElement.scrollWidth, window.innerWidth)")
+        assert page_width <= width + 1, f"page is {page_width}px wide on a {width}px screen ({name}, {where})"
+
+    fits("Start")
     sign_up(page, f"E2E Layout {name}")
-    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-    assert overflow <= 1, f"page scrolls sideways by {overflow}px on {name}"
+    expect(page.locator(".sub.step")).to_be_visible(timeout=30_000)
+    fits("This week")
+    for tab, ready in (("Calendar", ".sub"), ("Monitoring", "text=Save a goal")):
+        page.get_by_role("tab", name=tab).click()
+        expect(page.get_by_role("tab", name=tab)).to_have_attribute("aria-selected", "true")
+        expect(page.locator(ready).locator("visible=true").first).to_be_visible(timeout=30_000)
+        fits(tab)
 
 
 def _expect_error_then_ready(page, message):
