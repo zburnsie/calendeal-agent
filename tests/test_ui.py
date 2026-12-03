@@ -147,3 +147,11 @@ def test_load_existing_only_loads_demo_profiles(temp_users):
     assert len(noop) == app.FORM_SIZE and all(u == app.gr.update() for u in noop)
     assert app.load_existing("example") == [app.gr.update()] * app.FORM_SIZE
     assert app.load_existing("eats_out")[0] == "Eats Out Emma"      # demos still fill the form
+
+
+def test_save_without_categories_or_interests_saves_nothing(temp_users):
+    with pytest.raises(app.gr.Error, match="at least one"):
+        app.save_and_find("Name Only", [], "", "", "", "", "", "Provo, UT", 15, False, "Ask me first", 8)
+    assert temp_users.load_profile("Name Only") is None
+    with pytest.raises(app.gr.Error, match="name"):                 # the name check still comes first
+        app.save_and_find("", [], "", "", "", "", "", "", 15, False, "Ask me first", 8)

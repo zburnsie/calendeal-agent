@@ -52,6 +52,7 @@ def test_save_button_recovers_after_errors(page_on):
     name, page = page_on
     _expect_error_then_ready(page, "Add your name first.")
     page.get_by_label("Your name").fill(f"E2E Errors {name}")
+    _expect_error_then_ready(page, "at least one")                         # no categories or interests
     page.get_by_label("🍕 Food & restaurants").check()
     page.get_by_text("Text reminders (optional)").click()
     page.get_by_label("Text me reminders").check()

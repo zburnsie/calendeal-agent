@@ -512,6 +512,9 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
                   sms_on=False, phone="", when=None, request: gr.Request = None):
     if not (name or "").strip():
         raise gr.Error("Add your name first.")
+    if not cats and not parse_list(interests):
+        # With nothing picked every deal scores 0 and none match (QA onboarding-picks-6).
+        raise gr.Error("Pick at least one thing you spend on, or type something in \"Anything specific?\"")
     sms_on, phone, kinds = reminder_settings(name.strip(), bool(sms_on), phone, when)
     p = UserProfile(
         name=name.strip(), categories=[LABEL_TO_CAT[c] for c in cats or []], interests=parse_list(interests),
