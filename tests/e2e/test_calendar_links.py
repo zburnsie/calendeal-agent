@@ -21,6 +21,17 @@ def _expect_one_line(button, where):
     assert 44 <= h <= 46, f"{button} is {h:.0f}px tall on {where}: its label wraps"
 
 
+def _expect_apple_sublabel_readable(apple, where):
+    """Review 2 of calendar-linking-3: the small "iPhone · Mac" line is the same (white) color as the button's
+    label, fully opaque, and doesn't overlap the label line above it."""
+    m = apple.evaluate("""a => {const r = document.createRange(); r.selectNodeContents(a.firstChild);
+        const small = a.querySelector('small'), s = getComputedStyle(small);
+        return {label_bottom: r.getBoundingClientRect().bottom, small_top: small.getBoundingClientRect().top,
+                color: s.color, link_color: getComputedStyle(a).color, opacity: s.opacity}}""")
+    assert m["color"] == m["link_color"] and m["opacity"] == "1", (where, m)
+    assert m["small_top"] >= m["label_bottom"], (where, m)
+
+
 def _expect_apple_and_google_match(apple, toggle):
     """QA calendar-linking-3 (+ review): the phone Google toggle reads "Google Calendar", sits right under the
     Apple button and is the same size."""
@@ -65,6 +76,7 @@ def test_subscribe_card_fits_the_device(page_on):
     expect(apple).to_have_attribute("href", re.compile(r"^webcal://"))
     expect(apple.locator("small")).to_have_text("iPhone · Mac")
     _expect_one_line(apple, name)
+    _expect_apple_sublabel_readable(apple, f"{name} This week")
     if _is_phone(name):
         # The cid link is a dead end on phones (Android opens the app, which can't subscribe), so hide it
         expect(cid_button).to_be_hidden()
@@ -114,6 +126,7 @@ def test_each_calendar_deal_has_a_google_button_that_works_on_phones(page_on):
     calendar_apple = calendar_box.get_by_role("link", name="🍎 Subscribe in Apple Calendar iPhone · Mac")
     expect(calendar_apple).to_have_attribute("href", re.compile(r"^webcal://"))
     _expect_one_line(calendar_apple, name)
+    _expect_apple_sublabel_readable(calendar_apple, f"{name} Calendar tab")
     if _is_phone(name):
         # The Calendar tab's subscribe box also shows the phone steps with a copy button
         box = page.locator(".sub").filter(has_text="Get these deals").first
@@ -210,11 +223,13 @@ def test_subscribe_buttons_fit_at_375px(browser, app_url, playwright):
         card = page.locator(".sub.step")
         apple = card.get_by_role("link", name="🍎 Apple Calendar iPhone · Mac")
         _expect_one_line(apple, "375px This week")
+        _expect_apple_sublabel_readable(apple, "375px This week")
         _expect_apple_and_google_match(apple, card.locator(".gdet summary"))
         page.get_by_role("tab", name="Calendar").click()
         box = page.locator(".sub").filter(has_text="Get these deals").first
         apple = box.get_by_role("link", name="🍎 Subscribe in Apple Calendar iPhone · Mac")
         _expect_one_line(apple, "375px Calendar tab")
+        _expect_apple_sublabel_readable(apple, "375px Calendar tab")
         _expect_apple_and_google_match(apple, box.locator(".gdet summary"))
     finally:
         context.close()

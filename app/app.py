@@ -185,7 +185,7 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
               padding-top: 4px; padding-bottom: 4px;}  /* 44px tap target (QA layout-a11y-3); one line = exactly 44px */
 .sub .subbtn.apple {flex-direction: column; gap: 0; padding-top: 2px; padding-bottom: 2px; line-height: 1.1;
                     white-space: nowrap;}  /* label + small "iPhone · Mac" line, still one 44px button (QA calendar-linking-3) */
-.sub .subbtn.apple small {font-size: 11px; line-height: 1; font-weight: 600; opacity: .85;}
+.sub .subbtn.apple small {font-size: 11px; line-height: 1; font-weight: 600; color: #fff !important; opacity: 1; margin-top: 2px;}
 .sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
