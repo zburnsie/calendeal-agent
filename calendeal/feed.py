@@ -7,7 +7,12 @@ CalenDeal calendar at
 
 and the Calendar tab shows one-tap links to subscribe:
   - Apple Calendar (iPhone, Mac): the webcal:// version of the URL opens "Subscribe to calendar".
-  - Google Calendar: calendar.google.com/calendar/r?cid=<https url> opens "Add calendar".
+  - Google Calendar on a computer: calendar.google.com/calendar/r?cid=<https url> opens "Add calendar".
+  - Google Calendar on a phone: there is no way to subscribe. The Android app swallows the cid link and
+    shows nothing; the iPhone app ignores it and the mobile site has no "Add calendar". So on phones we
+    offer (a) copy / email the link to finish once on a computer, then it syncs to the phone by itself,
+    and (b) a per-deal "Add to Google" link (google_event_link) that opens Google's new-event screen,
+    which does work in the phone app.
 
 The feed is rebuilt from the user's calendar on every request, so whatever the agent adds or removes
 shows up the next time their calendar app refreshes (Apple: we ask for hourly; Google decides itself,
@@ -19,12 +24,16 @@ Anyone with the link can read that calendar, so treat it like a private share li
 from __future__ import annotations
 
 import os
-from urllib.parse import quote
+from datetime import timedelta
+from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, Response
 
 from calendeal import store
-from calendeal.ics import build_ics
+from calendeal.ics import build_ics, describe
+from calendeal.models import Deal
+
+GOOGLE_ADD_BY_URL = "https://calendar.google.com/calendar/u/0/r/settings/addbyurl"
 
 FEED_PATH = "/feed/{token}.ics"
 
@@ -52,8 +61,33 @@ def links(user: str, base: str) -> dict:
         # Google fetches the feed from its own servers, so this only works for a public URL (not localhost).
         # Give it the plain http(s) URL rather than webcal://, so it doesn't have to guess the scheme.
         "google": "https://calendar.google.com/calendar/r?cid=" + quote(https_url, safe=""),
+        # Fallback on a computer if the cid link errors: Google's own "From URL" page; paste the link.
+        "google_add_by_url": GOOGLE_ADD_BY_URL,
+        # Phones can't subscribe in Google, so let people send the link to themselves to finish on a computer.
+        "email": "mailto:?" + urlencode({
+            "subject": "My CalenDeal calendar link",
+            "body": ("Open this on a computer to add CalenDeal to Google Calendar (one time):\n\n"
+                     f"1. Go to {GOOGLE_ADD_BY_URL}\n2. Paste this link and click Add calendar:\n{https_url}\n\n"
+                     "After that it shows up in the Google Calendar app on your phone by itself."),
+        }, quote_via=quote),
         "public": not any(h in base for h in ("127.0.0.1", "localhost", "0.0.0.0")),
     }
+
+
+def google_event_link(deal: Deal) -> str:
+    """Google's "new event" link for one deal (all-day, start to end). Unlike subscribing, this works on
+    phones too: Android opens the Calendar app's event screen, iPhone opens Google's mobile event page.
+    It's a one-time copy, so later changes in CalenDeal don't follow it."""
+    title = f"{deal.title} · {deal.store}" + (f" · code {deal.promo_code}" if deal.promo_code else "")
+    params = {
+        "action": "TEMPLATE",
+        "text": title,
+        "dates": f"{deal.start:%Y%m%d}/{deal.end + timedelta(days=1):%Y%m%d}",  # all-day end is exclusive
+        "details": describe(deal),
+    }
+    if deal.location:
+        params["location"] = deal.location
+    return "https://calendar.google.com/calendar/render?" + urlencode(params, quote_via=quote)
 
 
 def add_routes(app: FastAPI) -> FastAPI:

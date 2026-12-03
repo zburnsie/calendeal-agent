@@ -15,6 +15,7 @@ Set CALENDEAL_TODAY=2026-11-22 to demo an old snapshot as if it were that day.
 from __future__ import annotations
 
 import html
+import json
 import os
 import re
 import sys
@@ -107,7 +108,8 @@ footer {display: none !important;}
 .block.hide-container {overflow: visible !important;}
 
 /* tabs: chunky segmented bar */
-.tab-container {gap: 5px; border: none !important; padding: 4px 4px 10px 2px; overflow: visible !important;}
+.tab-container {gap: 5px; border: none !important; padding: 4px 4px 10px 2px; overflow: visible !important;
+                flex-wrap: wrap !important; height: auto !important;}  /* 5 tabs: wrap on phones instead of widening the page */
 .tab-wrapper, .tab-container {overflow: visible !important;}
 .tab-container::after {display: none !important;}
 button[role="tab"] {border: 2px solid var(--ink) !important; border-radius: 999px !important; padding: 7px 11px !important;
@@ -176,6 +178,17 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
+.sub .subbtn.alt {background: #fff; color: var(--ink) !important;}
+.sub button.subbtn {width: 100%; font: inherit; font-weight: 800; cursor: pointer;}
+.sub .gphone {border-top: 2px dashed var(--ink); margin-top: 12px; padding-top: 8px;}
+.sub .gphone ol {margin: 6px 0 0 18px; padding: 0; font-size: .9em;}
+/* Google Calendar can't subscribe from a phone, so phones get a different Google block */
+.phone-only {display: none;}
+@media (hover: none) and (pointer: coarse) {
+  .phone-only {display: block;}
+  .desktop-only {display: none !important;}
+}
+.deal .gcal {font-size: .85em; font-weight: 700; margin-left: 8px;}
 
 /* chat */
 .bubble-wrap {margin-top: 40px !important; height: calc(100% - 40px) !important;}  /* keep the first bubble clear of the chat's title */
@@ -188,6 +201,14 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .gallery-item {border: 2px solid var(--ink) !important; border-radius: 999px !important; background: #fff !important;
                font-weight: 600; box-shadow: 2px 2px 0 var(--ink);}
 .gallery-item:hover {background: var(--sun) !important;}
+
+@media (max-width: 480px) {  /* all 5 tabs fit on a phone instead of hiding behind Gradio's "⋯" menu */
+  .tab-container {gap: 3px !important;}
+  button[role="tab"], .tab-container button {padding: 6px 8px !important; font-size: 13px !important;}
+}
+@media (max-width: 380px) {  /* iPhone SE / mini */
+  button[role="tab"], .tab-container button {padding: 5px 6px !important; font-size: 12px !important;}
+}
 """
 
 BRAND = f"""<div class="brand">
@@ -263,7 +284,8 @@ def _ends(d: Deal) -> tuple[str, bool]:
     return f"Ends {d.end:%a %b} {d.end.day}", False
 
 
-def card(d: Deal) -> str:
+def card(d: Deal, google: bool = False) -> str:
+    """One deal. google=True adds an "Add to Google Calendar" link (works on phones, unlike subscribing)."""
     e = html.escape
     ends, soon = _ends(d)
     pcts = [int(p) for p in SAVE_PCT_RE.findall(d.title)]
@@ -274,13 +296,16 @@ def card(d: Deal) -> str:
     warn = '<span class="warn">⚠ Link not safety-checked yet</span>' if d.url and d.link_safe is None else ""
     why = f'<div class="why"><b>Why you:</b> {e(d.reason)}</div>' if d.reason else ""
     desc = f'<p class="desc">{e(d.description[:180])}</p>' if d.description else ""
+    if google:
+        link += (f'<a class="gcal" href="{e(feed.google_event_link(d))}" target="_blank" rel="noopener">'
+                 "+ Google Calendar</a>")
     return (f'<div class="deal"><div class="top"><span class="store">{e(d.store)}</span>'
             f'<span class="ends{" soon" if soon else ""}">{ends}</span></div>{save}'
             f'<h4>{e(d.title)}</h4>{desc}{why}<div class="foot">{code}{tags}{link}</div>{warn}</div>')
 
 
-def cards(deals: list[Deal], empty: str) -> str:
-    return "".join(card(d) for d in deals) if deals else f'<div class="empty">{empty}</div>'
+def cards(deals: list[Deal], empty: str, google: bool = False) -> str:
+    return "".join(card(d, google) for d in deals) if deals else f'<div class="empty">{empty}</div>'
 
 
 def choice_label(d: Deal) -> str:
@@ -382,8 +407,8 @@ def monitoring_view(session: dict):
         cards_html = cards(matches, empty_note)
         sections.append(
             f'<section class="goal"><h3>{html.escape(goal["query"])}</h3>'
-            f'<p class="meta">{status} Â· through {html.escape(goal["expires_on"])} Â· '
-            f'{len(matches)} match(es) Â· last checked {html.escape(goal.get("checked_on") or "not checked")}</p>'
+            f'<p class="meta">{status} · through {html.escape(goal["expires_on"])} · '
+            f'{len(matches)} match(es) · last checked {html.escape(goal.get("checked_on") or "not checked")}</p>'
             f'{cards_html}</section>'
         )
     session["monitor_deals"] = list({d.deal_id: d for d in all_matches}.values())
@@ -527,19 +552,35 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         return "" if compact else '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
     e = html.escape
     lk = feed.links(session["profile"].name, session.get("base_url") or feed.public_base())
+    url_js = json.dumps(lk["url"]).replace('"', "&quot;")
+    copy_btn = (f'<button type="button" class="subbtn alt" onclick="navigator.clipboard&&navigator.clipboard'
+                f'.writeText({url_js}).then(()=>{{this.textContent=\'✅ Link copied\'}})">📋 Copy my calendar link</button>')
+    email_btn = f'<a class="subbtn alt" href="{e(lk["email"])}">✉️ Email the link to myself</a>'
+    google_phone = (
+        '<div class="gphone phone-only"><b>Use Google Calendar?</b>'
+        '<p class="meta">Google\'s phone app can\'t add a calendar from a link, so this part takes one '
+        "minute on a computer. After that, deals show up in the Google Calendar app on your phone by themselves.</p>"
+        f"{email_btn}{copy_btn}"
+        f'<ol><li>On a computer, open <code>{e(lk["google_add_by_url"])}</code></li>'
+        "<li>Paste your link and click <b>Add calendar</b>.</li></ol>"
+        '<p class="meta">In a hurry? Each deal in the <b>Calendar</b> tab has a <b>+ Google Calendar</b> '
+        "button that adds just that deal from your phone (it won't update later).</p></div>")
     if compact:
-        google = (f'<a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Google Calendar</a>'
+        google = (f'<a class="subbtn desktop-only" href="{e(lk["google"])}" target="_blank" rel="noopener">Google Calendar</a>'
                   if lk["public"] else "")
-        return ('<div class="sub step"><span class="stepno">1</span><b>Connect your phone calendar first</b>'
+        return ('<div class="sub step"><span class="stepno">1</span><b>Connect your calendar first</b>'
                 '<p class="meta">One time. Every deal you add below then shows up there by itself.</p>'
                 f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">Apple Calendar</a>{google}</div>'
-                '<p class="meta">Google: do it once on a computer (the Google Calendar phone app can\'t subscribe). '
-                'Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
+                f'{google_phone if lk["public"] else ""}'
+                '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
     local_note = "" if lk["public"] else (
         '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
-        "computer can subscribe now; Google Calendar needs the app online (e.g. Hugging Face) first.</p>")
-    google_btn = (
-        f'<a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Add to Google Calendar</a>'
+        "computer can subscribe now; Google Calendar needs the app online (e.g. Render) first.</p>")
+    google_desktop = (
+        f'<div class="desktop-only"><a class="subbtn" href="{e(lk["google"])}" target="_blank" rel="noopener">Add to Google Calendar</a>'
+        f'<p class="meta">If Google says "Unable to add calendar", open <a href="{e(lk["google_add_by_url"])}" '
+        'target="_blank" rel="noopener">Google Calendar → Add calendar → From URL</a> and paste the link below. '
+        f"It then syncs to your phone on its own.</p></div>{google_phone}"
         if lk["public"] else
         '<span class="subbtn off" title="Google fetches the calendar from its own servers, which can\'t reach this computer">'
         "Add to Google Calendar (works once the app is online)</span>")
@@ -548,10 +589,7 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         '<p class="meta">Subscribe once. After that, whatever you or the agent add or remove shows up on its own '
         "(Apple checks about hourly; Google can take a few hours).</p>"
         f'<a class="subbtn" href="{e(lk["apple"])}">Subscribe in Apple Calendar</a>'
-        f"{google_btn}"
-        '<p class="meta"><b>Google:</b> do this once on a computer, since the Google Calendar phone app can\'t subscribe. '
-        "If the button doesn't work, go to calendar.google.com → Settings → Add calendar → From URL and paste the link "
-        "below. It then syncs to your phone on its own.</p>"
+        f"{google_desktop}"
         f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
         '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
         f"{local_note}</div>"
@@ -564,7 +602,7 @@ def calendar_view(session: dict):
     p = session["profile"]
     deals = sorted(store.calendar(p.name), key=lambda d: d.start)
     return (
-        cards(deals, "Nothing on your CalenDeal calendar yet."),
+        cards(deals, "Nothing on your CalenDeal calendar yet.", google=True),
         gr.update(choices=[(choice_label(d), d.deal_id) for d in deals], value=[]),
         str(store.ics_path(p.name)),
         subscribe_box(session),
@@ -642,16 +680,16 @@ def build() -> gr.Blocks:
             with gr.Tab("This week", id="week"):
                 week_sub = gr.HTML()
                 about = gr.Markdown("Fill out **Start** first.")
-                picks_html = gr.HTML()
-                pick_choices = gr.CheckboxGroup(label="Add to my calendar", visible=False)
+                picks_html = gr.HTML(elem_id="picks")
+                pick_choices = gr.CheckboxGroup(label="Add to my calendar", visible=False, elem_id="pick-choices")
                 add_btn = gr.Button("Add selected to my calendar", variant="primary", visible=False)
                 week_note = gr.Markdown()
                 refresh = gr.Button("Refresh picks")
 
             with gr.Tab("Calendar", id="cal"):
                 subscribe_html = gr.HTML(subscribe_box(None))
-                cal_html = gr.HTML()
-                remove_choices = gr.CheckboxGroup(label="Remove from calendar")
+                cal_html = gr.HTML(elem_id="calendar-deals")
+                remove_choices = gr.CheckboxGroup(label="Remove from calendar", elem_id="remove-choices")
                 remove_btn = gr.Button("Remove selected")
                 with gr.Accordion("One-time download instead (.ics file)", open=False):
                     gr.Markdown("Imports a copy that won't update. Subscribing above is better.")
@@ -667,7 +705,7 @@ def build() -> gr.Blocks:
                     goal_refresh = gr.Button("Check current deals")
                 goal_note = gr.Markdown()
                 goals_html = gr.HTML('<div class="empty">Fill out <b>Start</b> first.</div>')
-                monitor_matches = gr.CheckboxGroup(label="Add matching deals to my calendar", visible=True)
+                monitor_matches = gr.CheckboxGroup(label="Add matching deals to my calendar", visible=True, elem_id="monitor-matches")
                 monitor_add = gr.Button("Add selected matches", variant="primary")
                 with gr.Row():
                     active_goals = gr.Dropdown(label="Stop a goal", choices=[])

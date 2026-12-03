@@ -84,3 +84,25 @@ def test_empty_feed_has_a_placeholder_so_google_can_subscribe():
 
 def test_download_file_has_no_placeholder():
     assert "BEGIN:VEVENT" not in store.ics_path("Nobody").read_text()
+
+
+def test_links_offer_phone_fallbacks_for_google():
+    from urllib.parse import parse_qs, urlparse
+    lk = feed.links("Emma", "https://calendeal.example.com")
+    assert lk["google_add_by_url"].endswith("/settings/addbyurl")
+    q = parse_qs(urlparse(lk["email"]).query)
+    assert lk["email"].startswith("mailto:?") and lk["url"] in q["body"][0] and "subject" in q
+
+
+def test_google_event_link_is_all_day_with_exclusive_end():
+    from datetime import date
+    from urllib.parse import parse_qs, urlparse
+    from calendeal.models import Deal
+    d = Deal("Tacos 2 for $5", "Cafe Rio", date(2026, 12, 3), date(2026, 12, 6), url="https://x.example",
+             promo_code="TACO", location="Provo, UT")
+    link = feed.google_event_link(d)
+    q = parse_qs(urlparse(link).query)
+    assert link.startswith("https://calendar.google.com/calendar/render?")
+    assert q["action"] == ["TEMPLATE"] and q["dates"] == ["20261203/20261207"]
+    assert "code TACO" in q["text"][0] and "https://x.example" in q["details"][0]
+    assert q["location"] == ["Provo, UT"] and "+" not in link.split("?", 1)[1].split("&")[1][:5]

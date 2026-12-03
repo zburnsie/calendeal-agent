@@ -56,8 +56,25 @@ def test_compact_subscribe_card():
     s = {"profile": __import__("calendeal.models", fromlist=["UserProfile"]).UserProfile(name="Test Person"),
          "base_url": "https://calendeal.example.com"}
     html = app.subscribe_box(s, compact=True)
-    assert "Connect your phone calendar first" in html and "webcal://" in html and "calendar.google.com" in html
-    assert "once on a computer" in html and "once on a computer" in app.subscribe_box(s)  # Google's phone app can't subscribe
+    assert "Connect your calendar first" in html and "webcal://" in html and "calendar.google.com" in html
+    for box in (html, app.subscribe_box(s)):
+        # Google's phone app can't subscribe: the cid button is computer-only, phones get email/copy + steps
+        assert 'class="subbtn desktop-only"' in box or 'class="desktop-only"' in box
+        assert 'class="gphone phone-only"' in box and "mailto:?" in box and "Copy my calendar link" in box
+        assert "settings/addbyurl" in box
+
+
+def test_subscribe_box_hides_google_on_localhost():
+    s = {"profile": __import__("calendeal.models", fromlist=["UserProfile"]).UserProfile(name="Test Person"),
+         "base_url": "http://127.0.0.1:7860"}
+    assert "phone-only" not in app.subscribe_box(s, compact=True)
+    assert "works once the app is online" in app.subscribe_box(s)
+
+
+def test_calendar_cards_have_per_deal_google_link():
+    d = Deal("Pizza BOGO", "Pizza Pie Cafe", TODAY, date(2026, 12, 5), promo_code="BOGO")
+    assert "+ Google Calendar" in app.cards([d], "", google=True)
+    assert "+ Google Calendar" not in app.cards([d], "")  # not on This week picks (not on the calendar yet)
 
 
 def test_add_selected_does_not_search_again(monkeypatch):
