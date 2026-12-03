@@ -63,6 +63,10 @@ def test_compact_subscribe_card():
         assert 'class="subbtn desktop-only"' in box or 'class="desktop-only"' in box
         assert 'class="gdet phone-only"' in box and "mailto:?" in box and "Copy my calendar link" in box
     assert "settings/addbyurl" in app.subscribe_box(s)  # the desktop fallback link on the Calendar tab
+    # QA calendar-linking-3: the Apple button says which devices it's for; Google's toggle names Android
+    assert ">🍎 Apple Calendar (iPhone, Mac)</a>" in html
+    assert ">🍎 Subscribe in Apple Calendar (iPhone, Mac)</a>" in app.subscribe_box(s)
+    assert "Google Calendar (Android or iPhone)" in html
 
 
 def test_google_phone_block_steps_in_order():

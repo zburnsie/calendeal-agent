@@ -41,9 +41,18 @@ def test_subscribe_card_fits_the_device(page_on):
     cid_button = card.get_by_role("link", name="Google Calendar", exact=True)
     phone_steps = card.locator(".gdet")
     expect(card).to_contain_text("Google Calendar has one extra step")
+    apple = card.get_by_role("link", name="🍎 Apple Calendar (iPhone, Mac)")
+    expect(apple).to_have_attribute("href", re.compile(r"^webcal://"))
     if _is_phone(name):
         # The cid link is a dead end on phones (Android opens the app, which can't subscribe), so hide it
         expect(cid_button).to_be_hidden()
+        # QA calendar-linking-3: Android's option is a same-size button right under Apple's
+        toggle = phone_steps.locator("summary")
+        expect(toggle).to_have_text(re.compile("Google Calendar \\(Android or iPhone\\)"))
+        a, g = apple.bounding_box(), toggle.bounding_box()
+        # right under Apple's button, full width, at least as tall (on iPhone 15 the label wraps to 2 lines)
+        assert 0 < g["y"] - (a["y"] + a["height"]) < 24 and g["height"] >= a["height"] >= 44, (a, g)
+        assert abs(g["width"] - a["width"]) <= 2, (a, g)
         _expect_google_phone_steps(phone_steps)
     else:
         expect(cid_button).to_be_visible()
@@ -75,6 +84,9 @@ def test_each_calendar_deal_has_a_google_button_that_works_on_phones(page_on):
     assert href.startswith("https://calendar.google.com/calendar/render?action=TEMPLATE")
     assert re.search(r"dates=\d{8}%2F\d{8}", href)
     expect(links.first).to_be_visible()
+    calendar_box = page.locator(".sub").filter(has_text="Get these deals").first
+    expect(calendar_box.get_by_role("link", name="🍎 Subscribe in Apple Calendar (iPhone, Mac)")).to_have_attribute(
+        "href", re.compile(r"^webcal://"))
     if _is_phone(name):
         # The Calendar tab's subscribe box also shows the phone steps with a copy button
         box = page.locator(".sub").filter(has_text="Get these deals").first

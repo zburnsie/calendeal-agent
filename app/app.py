@@ -627,7 +627,7 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
                   if lk["public"] else "")
         return ('<div class="sub step"><span class="stepno">1</span><b>Connect your calendar first</b>'
                 '<p class="meta">One time, then every deal you add lands on your calendar by itself. Google Calendar has one extra step.</p>'
-                f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">Apple Calendar</a>{google}</div>'
+                f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">🍎 Apple Calendar (iPhone, Mac)</a>{google}</div>'
                 f'{google_phone if lk["public"] else ""}'
                 '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
     local_note = "" if lk["public"] else (
@@ -645,7 +645,7 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         '<div class="sub"><b>Get these deals on your phone\'s calendar</b>'
         '<p class="meta">Subscribe once. After that, whatever you or the agent add or remove shows up on its own '
         "(Apple checks about hourly; Google can take a few hours).</p>"
-        f'<a class="subbtn" href="{e(lk["apple"])}">Subscribe in Apple Calendar</a>'
+        f'<a class="subbtn" href="{e(lk["apple"])}">🍎 Subscribe in Apple Calendar (iPhone, Mac)</a>'
         f"{google_desktop}"
         f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
         '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
