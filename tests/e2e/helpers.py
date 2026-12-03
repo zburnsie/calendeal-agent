@@ -3,6 +3,12 @@ from __future__ import annotations
 from playwright.sync_api import Page, expect
 
 
+def wait_for_app_css(page: Page) -> None:
+    """Gradio injects our custom CSS with JS after the first render; layout checks must wait for it."""
+    page.wait_for_function("""() => [...document.querySelectorAll('style')].some(s => s.textContent.includes('--blue'))
+                               && document.fonts.status === 'loaded'""")
+
+
 def sign_up(page: Page, name: str, categories: tuple[str, ...] = ("🍕 Food & restaurants",),
             interests: str = "pizza", auto: bool = False) -> None:
     """Fill the Start tab and save. Lands on This week with picks."""

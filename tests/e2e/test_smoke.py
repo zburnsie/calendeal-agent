@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
-from .helpers import add_first_picks, sign_up
+from .helpers import add_first_picks, sign_up, wait_for_app_css
 
 
 def test_sign_up_add_and_remove(page_on):
@@ -115,6 +115,7 @@ def test_header_tabs_one_row_at_375px(browser, app_url, playwright):
             page = context.new_page()
             page.goto(app_url)
             page.get_by_role("tab", name="Start").wait_for()
+            wait_for_app_css(page)
             _header_is_one_clear_row(page, f"{width}px")
         finally:
             context.close()
