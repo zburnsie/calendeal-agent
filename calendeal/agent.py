@@ -135,7 +135,10 @@ class CalenDealAgent:
         def create_deal_goal(query: str, duration_days: int = 7) -> str:
             """Save a time-bounded goal to watch for deals, e.g. query='sushi' and duration_days=7.
             Use when the user asks to monitor something or be notified about future deals. Maximum 90 days."""
-            goal = monitoring.create(agent.profile.name, query, duration_days, today=agent.today)
+            try:
+                goal = monitoring.create(agent.profile.name, query, duration_days, today=agent.today)
+            except ValueError as e:
+                return f"Not saved: {e}"
             checked = monitoring.check_user(agent.profile.name, agent.profile, agent.pool, agent.today)
             result = next((r for r in checked if r["goal"]["id"] == goal["id"]), None)
             matches = [Deal.from_dict(m["deal"]) for m in result["new_matches"]] if result else []

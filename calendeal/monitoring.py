@@ -48,6 +48,8 @@ def create(user: str, query: str, duration_days: int = 7, today: date | None = N
     query = " ".join((query or "").split())
     if not query:
         raise ValueError("Add something you want CalenDeal to watch for.")
+    if not _query_terms(query):
+        raise ValueError("Name the thing to watch for, like 'sushi' or 'running shoes'.")
     duration_days = max(1, min(int(duration_days), MAX_GOAL_DAYS))
     today = today or date.today()
     goal = {
@@ -185,19 +187,23 @@ def _qualify_goal_matches(query: str, candidates: list[Deal], model=None, use_ll
                     seen.add(pick.index)
             return chosen[:MAX_NEW_MATCHES_PER_CHECK]
 
-    # If no model is configured or structured output fails, require a direct lexical match.
+    # If no model is configured or structured output fails, require a direct lexical match:
+    # every goal word (or one of its aliases, singular or plural) must be in the deal.
     terms = _query_terms(query)
     if not terms:
         return []
     aliases = {"grill": {"grill", "grilling", "bbq", "barbecue", "barbeque", "smoker"},
                "sushi": {"sushi", "sashimi", "nigiri", "maki"}}
-    expanded = set(terms)
-    for term in terms:
-        expanded.update(aliases.get(term, set()))
-    accepted = [
-        d for d in candidates
-        if expanded & set(re.findall(r"[a-z0-9]+", d.text().lower()))
-    ]
+
+    def stem(word: str) -> str:
+        return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+    wanted = [{stem(w) for w in aliases.get(term, set()) | {term}} for term in terms]
+    accepted = []
+    for d in candidates:
+        words = {stem(w) for w in re.findall(r"[a-z0-9]+", d.text().lower())}
+        if all(options & words for options in wanted):
+            accepted.append(d)
     return accepted[:MAX_NEW_MATCHES_PER_CHECK]
 
 

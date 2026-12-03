@@ -115,3 +115,51 @@ def test_monitoring_view_shows_a_bad_goal_row_without_crashing(app):
     store.save_goals("A", [{"id": "x", "query": "tv", "active": True, "matches": []}, _valid_goal("pizza")])
     view, _, goals = app.monitoring_view({"profile": p})
     assert "pizza" in view and "tv" in view
+
+
+# ---------- monitoring-5: the no-LLM fallback needs every goal word ----------
+
+def test_fallback_needs_every_goal_word():
+    shoes, belt, kids = deal("Nike running shoes 30% off"), deal("Running belt"), deal("Kids shoes sale")
+    got = monitoring._qualify_goal_matches("running shoes", [belt, kids, shoes], use_llm=False)
+    assert got == [shoes]
+
+
+def test_fallback_aliases_and_plurals_still_count():
+    smoker = deal("BBQ smoker clearance")
+    assert monitoring._qualify_goal_matches("grill", [smoker], use_llm=False) == [smoker]
+    shoe = deal("Trail running shoe 25% off")
+    assert monitoring._qualify_goal_matches("running shoes", [shoe], use_llm=False) == [shoe]
+
+
+def test_check_user_without_llm_matches_only_direct_fits():
+    p = user("A")
+    goal = monitoring.create("A", "running shoes", 7, TODAY)
+    shoes = deal("Nike running shoes 30% off")
+    monitoring.check_user("A", p, [deal("Running belt"), deal("Kids shoes sale"), shoes], TODAY)
+    saved = next(g for g in store.goals("A") if g["id"] == goal["id"])
+    assert [m["deal"]["deal_id"] for m in saved["matches"]] == [shoes.deal_id]
+
+
+@pytest.mark.parametrize("query", ["the", "find deals for me", "  "])
+def test_goal_with_no_real_words_is_rejected(query):
+    with pytest.raises(ValueError) as e:
+        monitoring.create("A", query, 7, TODAY)
+    assert str(e.value)
+    assert store.goals("A") == []
+
+
+def test_create_goal_ui_shows_the_rejection(app):
+    with pytest.raises(app.gr.Error):
+        app.create_goal_ui({"profile": user("A")}, "find deals for me", 7)
+
+
+def agent_tools(p: UserProfile, deals: list[Deal]) -> dict:
+    from calendeal.agent import CalenDealAgent
+    from tests.fakes import ScriptedModel
+    return {t.name: t for t in CalenDealAgent(p, deals, model=ScriptedModel(script=[]), today=TODAY)._tools()}
+
+
+def test_agent_goal_tool_explains_a_rejected_goal():
+    out = agent_tools(user("A"), [deal("Pizza night")])["create_deal_goal"].invoke({"query": "the"})
+    assert "Name the thing to watch for" in out and store.goals("A") == []
