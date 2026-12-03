@@ -17,6 +17,7 @@ Tools:
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from langchain.agents import create_agent
@@ -93,6 +94,27 @@ EMPTY_RETRIES = 2
 NUDGE = ("(Your last reply was empty. Respond to my previous message: call a tool if it needs one, "
          "otherwise answer in text.)")
 FALLBACK_REPLY = "Sorry, I didn't catch that. Could you say it another way?"
+
+
+# Search-only chat (no AI key) talks to students, not developers: plain words, no deal ids.
+SEARCH_ONLY_NOTE = ("Chat can only search deals right now (no AI key), so it can't change your calendar "
+                    "or see what's on it. To add a deal, use This week.")
+NO_GOOD_MATCHES = "No good matches. Try other words, like a store or something you need."
+
+
+def _fmt_plain(deals: list[Deal]) -> str:
+    """Search results for people: like _fmt, without the [deal id] the agent's tools need."""
+    if not deals:
+        return NO_GOOD_MATCHES
+    lines = []
+    for d in deals:
+        line = "- " + re.sub(r"^\[[0-9a-f]+\] ", "", d.short())
+        if d.description:
+            line += f"\n  {d.description[:160]}"
+        if d.link_safe is None and d.url:
+            line += "\n  (link not safety-checked yet)"
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def _fmt_calendar(deals: list[Deal]) -> str:
@@ -303,10 +325,9 @@ class CalenDealAgent:
     @step("chat turn")
     def chat(self, message: str) -> dict:
         if self.graph is None:
-            # No LLM key: still useful. Plain semantic search, no generation.
-            hits = matcher.search(self.pool, self.profile, message, k=6, today=self.today)
-            return {"reply": "(No LLM key set, so here are the closest matching deals.)\n\n" + _fmt(hits),
-                    "pending": None}
+            # No LLM key: still useful. Plain semantic search, no generation; weak hits are dropped.
+            hits = matcher.search(self.pool, self.profile, message, k=6, today=self.today, strong_only=True)
+            return {"reply": f"{SEARCH_ONLY_NOTE}\n\n{_fmt_plain(hits)}", "pending": None}
         return self._run({"messages": [{"role": "user", "content": message}]})
 
     @step("approve / reject")

@@ -80,7 +80,7 @@ def test_agent_without_llm_falls_back_to_search(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     a = CalenDealAgent(UserProfile(name="NoKey"), pool(), today=TODAY)
     out = a.chat("pizza")
-    assert "No LLM key" in out["reply"] and "Pizza" in out["reply"]
+    assert "can't change your calendar" in out["reply"] and "Pizza" in out["reply"]
 
 
 def test_store_remove_dismisses_and_rebuilds_ics():
@@ -160,3 +160,37 @@ def test_agent_keeps_why_you_without_writing_on_the_shared_pool(monkeypatch):
     a.chat("add my best pick")
     assert [(d.deal_id, d.reason) for d in store.calendar("Auto")] == [(pid, "for you")]
     assert all(d.reason == "" and d.score == 0.0 for d in shared)
+
+
+# ---------- search-only chat, no AI key (QA finding onboarding-picks-3) ----------
+import re  # noqa: E402
+
+RAW_ID = re.compile(r"\[[0-9a-f]{16}\]")
+
+
+@pytest.fixture
+def search_only(monkeypatch):
+    from calendeal import llm
+    monkeypatch.setattr(llm, "get_model", lambda *a, **k: None)
+    return CalenDealAgent(UserProfile(name="NoKey"), pool(), today=TODAY)
+
+
+def test_search_only_reply_is_plain_and_says_what_chat_cant_do(search_only):
+    for message in ("What's on my calendar?", "Add the pizza deal to my calendar", "oil change"):
+        out = search_only.chat(message)
+        reply = out["reply"]
+        assert out["pending"] is None
+        assert "can't change your calendar" in reply and "This week" in reply
+        assert "LLM" not in reply and not RAW_ID.search(reply)
+
+
+def test_search_only_shows_matches_without_ids(search_only):
+    reply = search_only.chat("Look for oil change deals near me")["reply"]
+    assert "Oil change $20 off" in reply and "No good matches" not in reply
+    assert not RAW_ID.search(reply)
+
+
+def test_search_only_says_no_good_matches_for_weak_hits(search_only):
+    reply = search_only.chat("asdfgh")["reply"]
+    assert "No good matches" in reply
+    assert "@" not in reply  # no unrelated deals listed
