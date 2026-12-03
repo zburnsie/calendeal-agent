@@ -40,6 +40,7 @@ Every deal URL is checked with the **VirusTotal** public API before it can reach
 - Store only what the profile needs: interests, city or ZIP, and radius. No exact address, and no email unless the user turns on reminders.
 - If the agent gets its own inbox to collect promo emails (Tier 2), use a **project-only email address**, never a user's real inbox.
 - Never commit `.env`, `credentials.json`, or `token.json` (already in `.gitignore`).
+- User data is never served as static files: the app mounts Gradio with no `allowed_paths`, and the one-time .ics download is a per-user temp copy outside `data/users/` (a keyed-hash folder name, no user name) (`tests/test_file_exposure.py`).
 - **LangSmith traces leave the machine.** When `LANGSMITH_TRACING=true`, the model calls are sent to LangSmith with their full prompts and chat messages, which include profile details. Trace demo profiles only, not real users. Our own pipeline labels (`calendeal/tracing.py`) send summaries: deal counts and titles, profile name/categories/settings. Tests always run with tracing off (`tests/conftest.py`).
 
 ## 6. Scraping ethics
