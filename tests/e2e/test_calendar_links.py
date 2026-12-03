@@ -42,7 +42,11 @@ def _expect_google_phone_steps(block):
     expect(steps.nth(0)).to_contain_text("Send yourself the link")
     expect(steps.nth(0).get_by_role("link", name=re.compile("Email the link"))).to_have_attribute(
         "href", re.compile(r"^mailto:\?"))
-    expect(steps.nth(0).get_by_role("button", name=re.compile("Copy my calendar link"))).to_be_visible()
+    copy = steps.nth(0).get_by_role("button", name=re.compile("Copy my calendar link"))
+    expect(copy).to_be_visible()
+    # Email and Copy line up: same left edge and width (review of calendar-linking-2)
+    e, c = steps.nth(0).get_by_role("link", name=re.compile("Email the link")).bounding_box(), copy.bounding_box()
+    assert abs(e["x"] - c["x"]) <= 2 and abs(e["width"] - c["width"]) <= 2, (e, c)
     expect(steps.nth(1)).to_contain_text("Settings")
     expect(steps.nth(1)).to_contain_text("From URL")
     expect(steps.nth(2)).to_contain_text("Paste the link")

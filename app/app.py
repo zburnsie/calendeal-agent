@@ -194,7 +194,7 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub .gsteps {margin: 8px 0 0 20px; padding: 0; font-size: .95em;}
 .sub .gsteps li {margin: 0 0 10px; padding-left: 2px;}
 .sub .gsteps li::marker {font-family: var(--display); font-weight: 800;}
-.sub .gsteps .subbtn {margin: 8px 0 0 -20px;}  /* buttons span the full card width, not the list indent */
+.sub .gsteps .subbtn {margin: 8px 0 0 -20px; width: calc(100% + 20px);}  /* buttons span the full card width, not the list indent */
 .sub details.gdet {margin: 8px 0 4px;}
 .sub details.gdet > summary {list-style: none; margin: 0; cursor: pointer; display: flex; align-items: center;
                              justify-content: center; gap: 8px; min-height: 44px; white-space: nowrap;}
