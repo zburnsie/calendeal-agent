@@ -37,6 +37,20 @@ from **Actions → Deal goal monitoring → Run workflow** to confirm the secret
 the workflow is merged to the default branch, the daily schedule starts. It records matches for the
 next visit to the app's Monitoring tab; it does not send a push, email, or SMS alert.
 
+**"Search for new deals now" button (optional).** The Monitoring tab can start the same workflow on demand
+(`calendeal/monitor_dispatch.py`). To turn it on:
+
+1. GitHub → your avatar → **Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token**. Resource owner: `zburnsie`; **Only select repositories** → `zburnsie/calendeal-agent`;
+   Repository permissions → **Actions: Read and write** (nothing else). Pick an expiry after the class ends.
+2. Render → `calendeal` → **Environment** → add `GITHUB_ACTIONS_TOKEN` = that token, save, redeploy.
+   It is read only on the server, never sent to the browser.
+
+The button only shows when that variable is set. Each run scans every user's active goals and can use
+Tavily/DeepSeek quota, so the app starts at most one run every 30 minutes for the whole app
+(`CALENDEAL_MONITOR_COOLDOWN_MINUTES`), and never while a run is already queued or running. The last
+start time is saved in the database, so restarts don't reset the cooldown.
+
 If Render refuses `plan: free` for the database in the Blueprint: create a free Postgres by hand (**New → Postgres → Free**), copy its **Internal Database URL**, and set it as `DATABASE_URL` on the web service.
 
 ## Things to know
