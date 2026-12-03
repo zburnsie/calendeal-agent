@@ -11,7 +11,9 @@ How it works:
 We read search-result snippets, not the sites themselves, so this isn't scraping. Every URL still
 goes through middleware.py (VirusTotal) before it can reach a calendar.
 
-Off unless CALENDEAL_LOCAL_SEARCH=1, because each run costs a few LLM calls.
+Bulk category search is off unless CALENDEAL_LOCAL_SEARCH=1, because each run costs a few LLM calls.
+Saved deal goals can instead trigger one focused search when the monitoring agent decides the current
+snapshot has no credible match.
 """
 from __future__ import annotations
 
@@ -251,6 +253,45 @@ def search(
             continue
         deals.extend(extract(results, cat if cat in CATEGORIES else "shopping", location, today, model))
     return cap_per_category(dedupe(deals))
+
+
+@step("targeted local deal search")
+def search_targeted(query: str, location: str = LOCATION, today: date | None = None, model=None) -> list[Deal]:
+    """Run one focused web query for a saved goal, then extract only sourced deal offers."""
+    query = " ".join((query or "").split())
+    if not query:
+        return []
+    today = today or date.today()
+    model = model or llm.get_model(temperature=0)
+    if model is None:
+        print("[warn] targeted local search needs an LLM key; skipped")
+        return []
+    try:
+        results = web_search(f"{query} deal discount sale {location}")
+    except Exception as e:
+        print(f"[warn] targeted search failed for '{query}': {e}")
+        return []
+    category = _category_for_query(query)
+    return dedupe(extract(results, category, location, today, model))
+
+
+def _category_for_query(query: str) -> str:
+    """A lightweight label for extracted offers; matching still uses the full goal query."""
+    text = query.lower()
+    words = {
+        "food": ("sushi", "restaurant", "pizza", "food", "cafe", "coffee", "burger", "taco"),
+        "grocery": ("grocery", "groceries", "produce", "market", "milk", "bread"),
+        "car": ("car", "oil change", "tire", "car wash"),
+        "home": ("home", "grill", "furniture", "appliance", "mattress", "patio"),
+        "electronics": ("tv", "laptop", "phone", "computer", "headphones", "camera"),
+        "clothing": ("clothing", "shoes", "jacket", "coat", "shirt", "dress"),
+        "entertainment": ("movie", "concert", "tickets", "event", "game"),
+        "health & beauty": ("haircut", "salon", "beauty", "pharmacy", "skincare"),
+    }
+    for category, terms in words.items():
+        if any(term in text for term in terms):
+            return category
+    return "shopping"
 
 
 def _offer_key(d: Deal) -> tuple:

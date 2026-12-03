@@ -25,6 +25,18 @@ Decision D22 in `DECISIONS.md`.
 5. **Apply.** The first build takes a few minutes (installs packages, downloads the ~80 MB embedding model, embeds the snapshot).
 6. Open the URL Render gives you (`https://calendeal-….onrender.com`). Pick a demo profile, then **Calendar → Add to Google Calendar**. Google should now be able to fetch it.
 
+### Enable daily deal goal monitoring
+
+The `Deal goal monitoring` GitHub Actions workflow checks active goals once a day. Its constrained
+agent can decide to run a focused Tavily web search when the current RSS deals do not contain a clear
+match. Add a repository
+Actions secret named `DATABASE_URL` containing the Render **External Database URL** so the workflow
+can read and update the same user records as the app. The workflow also uses `DEEPSEEK_API` and
+`TAVILY_API_KEY` for local deal search; those are already used by the Live LLM check. Run it once
+from **Actions → Deal goal monitoring → Run workflow** to confirm the secrets are configured. After
+the workflow is merged to the default branch, the daily schedule starts. It records matches for the
+next visit to the app's Monitoring tab; it does not send a push, email, or SMS alert.
+
 If Render refuses `plan: free` for the database in the Blueprint: create a free Postgres by hand (**New → Postgres → Free**), copy its **Internal Database URL**, and set it as `DATABASE_URL` on the web service.
 
 ## Things to know

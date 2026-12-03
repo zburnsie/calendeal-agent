@@ -25,7 +25,7 @@ flowchart LR
 
 ## Chat agent tools
 
-`search_deals` (RAG retrieval) · `weekly_picks` · `find_local_deals` (live web search, "look extra hard for X") · `add_to_calendar` (paused for approval in approve mode) · `remove_from_calendar` · `my_calendar`. The system prompt forbids inventing deals: it may only mention deals the tools return, by id.
+`search_deals` (RAG retrieval) · `weekly_picks` · `find_local_deals` (live web search, "look extra hard for X") · `create_deal_goal` / `list_deal_goals` / `stop_deal_goal` · `add_to_calendar` (paused for approval in approve mode) · `remove_from_calendar` · `my_calendar`. The system prompt forbids inventing deals: it may only mention deals the tools return, by id.
 
 ## Modules
 
@@ -39,11 +39,32 @@ flowchart LR
 | `calendeal/matcher.py` | Hard filters → semantic retrieval (Chroma if installed, else TF-IDF) → optional LLM rerank; `search()` for the chat agent | ✅ |
 | `calendeal/llm.py` | One place to get the chat model (`init_chat_model`), DeepSeek by default; `structured()` = Pydantic + bounded retry | ✅ |
 | `calendeal/store.py` | Per-user profile, calendar, dismissed deals, subscribe token: files locally, Postgres when `DATABASE_URL` is set (Render) | ✅ |
+| `calendeal/monitoring.py` | Saves time-bounded natural-language deal goals and records new matches per snapshot | ✅ |
 | `calendeal/ics.py` | Builds a `.ics` calendar from picked deals (works with Apple, Google, Outlook) | ✅ |
 | `calendeal/main.py` | CLI: `snapshot`, `match`, `--ics` | ✅ |
 | `calendeal/agent.py` | RAG chat agent (LangChain `create_agent` + tools + `HumanInTheLoopMiddleware`) | ✅ v1 |
 | `calendeal/sources/local_search.py` | Web search (ddgs, no key) → LLM extracts deals (Pydantic); drops deals whose URL wasn't in the results | ✅ v1 |
 | `app/app.py` | Gradio web app, mobile layout: intake, weekly picks, calendar, chat | ✅ v1 |
+
+## Deal goal monitoring
+
+Users can save a natural-language query and a duration (1–90 days) from the Monitoring tab or by
+asking the chat agent to watch for something. Goals and their matches use the existing per-user
+store, so they persist in local files or Postgres. The matcher checks only non-expired deals that
+start before the goal expires, applies the profile's avoid and brand rules, and stores each deal
+once per goal. Users can stop goals and explicitly add matched deals to their calendar through the
+existing VirusTotal gate.
+
+The app checks goals when a user loads their profile. The **Deal goal monitoring** GitHub Actions
+workflow fetches RSS deals daily and runs a constrained LLM agent for each active goal. The agent
+reviews semantic candidates and can call a one-query targeted local search when none clearly fit;
+that search is limited to once per goal every three days. The agent has no calendar-write or messaging
+tools. Retrieval is capped at 12 candidates; a goal-specific relevance pass keeps at most three direct
+fits per check and eight currently active matches per goal. Legacy unreviewed matches are hidden
+until re-screened. The workflow needs the Render **external** `DATABASE_URL` plus `DEEPSEEK_API` and
+`TAVILY_API_KEY` as GitHub secrets. Matches are shown the next time the user opens the Monitoring
+tab; this version does not send push, email, or SMS alerts. Run a local check with
+`python -m calendeal.main monitor --snapshot latest`; add `--agentic` to enable targeted search.
 
 ## Data model (short version)
 

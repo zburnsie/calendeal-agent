@@ -70,10 +70,36 @@ def cmd_match(args) -> None:
           "or use the web app's subscribe link so it stays up to date.")
 
 
+def cmd_monitor(args) -> None:
+    from calendeal import monitoring, snapshot
+    from calendeal.models import Deal
+
+    today = date.fromisoformat(args.today) if args.today else None
+    if not monitoring.has_active_goals(today):
+        print("No active deal goals; skipping source fetch.")
+        return
+    if args.snapshot:
+        deals = snapshot.load(args.snapshot)
+        print(f"Loaded {len(deals)} deal(s) from snapshot {args.snapshot}")
+    else:
+        from calendeal.sources import fetch_all
+        print("Fetching deals for active goals:")
+        deals = fetch_all(args.sources)
+    rows = monitoring.check_all(deals, today, agentic=args.agentic)
+    if not rows:
+        print("No new matches for active deal goals.")
+        return
+    for user, goal, matches in rows:
+        print(f"\n{user}: {goal['query']} (through {goal['expires_on']})")
+        for row in matches:
+            deal = Deal.from_dict(row["deal"])
+            print(f"  {deal.short()}")
+
+
 def main() -> None:
     load_dotenv()
     ap = argparse.ArgumentParser(description="CalenDeal Agent")
-    ap.add_argument("command", nargs="?", choices=["match", "snapshot"], default="match")
+    ap.add_argument("command", nargs="?", choices=["match", "snapshot", "monitor"], default="match")
     ap.add_argument("--profile", default="profiles/example.json")
     ap.add_argument("--sources", nargs="*", help="limit to these sources (default: all)")
     ap.add_argument("--snapshot", help="match against a saved snapshot: 'latest', a date, or a path")
@@ -84,9 +110,15 @@ def main() -> None:
     ap.add_argument("--ics", help="where to write the .ics file (default out/<profile>.ics)")
     ap.add_argument("--yes", "-y", action="store_true", help="approve all picks (skip approve-mode prompts)")
     ap.add_argument("--dry-run", action="store_true", help="print matches, don't write any calendar")
+    ap.add_argument("--agentic", action="store_true", help="let the monitor agent launch a focused search when needed")
     args = ap.parse_args()
 
-    cmd_snapshot(args) if args.command == "snapshot" else cmd_match(args)
+    if args.command == "snapshot":
+        cmd_snapshot(args)
+    elif args.command == "monitor":
+        cmd_monitor(args)
+    else:
+        cmd_match(args)
 
 
 if __name__ == "__main__":
