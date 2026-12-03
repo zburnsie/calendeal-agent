@@ -18,6 +18,7 @@ Tools:
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import date
 
 from langchain.agents import create_agent
@@ -146,13 +147,13 @@ class CalenDealAgent:
         def search_deals(query: str) -> str:
             """Search this week's deals for what the user is asking about (e.g. 'cheap pizza tonight',
             'oil change', 'detergent'). Returns matching deals with their ids."""
-            return _fmt(agent._remember(matcher.search(agent.pool, agent.profile, query, k=6, today=agent.today)))
+            return _fmt(agent.remember(matcher.search(agent.pool, agent.profile, query, k=6, today=agent.today)))
 
         @tool
         def weekly_picks() -> str:
             """The deals picked for this user this week based on their profile, with reasons."""
             picks = matcher.match(agent.pool, agent.profile, today=agent.today, model=agent.model)
-            return _fmt(agent._remember(picks))
+            return _fmt(agent.remember(picks))
 
         @tool
         def create_deal_goal(query: str, duration_days: int = 7) -> str:
@@ -265,8 +266,13 @@ class CalenDealAgent:
         return create_agent(self.model, tools=self._tools(), system_prompt=prompt,
                             middleware=middleware, checkpointer=InMemorySaver())
 
-    def _remember(self, deals: list[Deal]) -> list[Deal]:
-        self._scored.update((d.deal_id, d) for d in deals)
+    def remember(self, deals: list[Deal]) -> list[Deal]:
+        """Keep this user's scored copies (e.g. This week's picks) so adds keep their "why you"."""
+        for d in deals:
+            prev = self._scored.get(d.deal_id)
+            if prev and prev.reason and not d.reason:
+                d = replace(d, reason=prev.reason)  # a plain search hit doesn't erase the pick's reason
+            self._scored[d.deal_id] = d
         return deals
 
     def _by_ids(self, ids: list[str]) -> list[Deal]:

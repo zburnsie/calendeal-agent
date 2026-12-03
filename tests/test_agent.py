@@ -162,6 +162,44 @@ def test_agent_keeps_why_you_without_writing_on_the_shared_pool(monkeypatch):
     assert all(d.reason == "" and d.score == 0.0 for d in shared)
 
 
+
+def _patch_rerank(monkeypatch, reason="for you"):
+    from dataclasses import replace
+
+    from calendeal import matcher
+    monkeypatch.setattr(matcher, "rerank_with_llm",
+                        lambda c, p, use_llm=True, model=None: [replace(c[0], reason=reason)])
+    return matcher
+
+
+def test_a_later_search_does_not_drop_the_why_you(monkeypatch):
+    # Reviewer must_fix (monitoring-7): weekly_picks, then search_deals for the same deal, then add.
+    matcher = _patch_rerank(monkeypatch)
+    shared = pool()
+    me = UserProfile(name="Auto", hitl_mode="auto", interests=["pizza"])
+    top = matcher.match(shared, me, today=TODAY)[0]
+    model = ScriptedModel(script=[tool_call("weekly_picks", {}, "c1"),
+                                  tool_call("search_deals", {"query": top.title}, "c2"),
+                                  tool_call("add_to_calendar", {"deal_ids": [top.deal_id]}, "c3"),
+                                  AIMessage(content="Done!")])
+    CalenDealAgent(me, shared, model=model, today=TODAY).chat("add my best pick")
+    assert [(d.deal_id, d.reason) for d in store.calendar("Auto")] == [(top.deal_id, "for you")]
+
+
+def test_this_week_picks_handed_to_the_agent_keep_the_why_you(monkeypatch):
+    # Reviewer must_fix (monitoring-7): app.find_deals hands its picks to the agent with remember().
+    matcher = _patch_rerank(monkeypatch)
+    shared = pool()
+    me = UserProfile(name="Auto", hitl_mode="auto", interests=["pizza"])
+    picks = matcher.match(shared, me, today=TODAY)
+    model = ScriptedModel(script=[tool_call("add_to_calendar", {"deal_ids": [picks[0].deal_id]}),
+                                  AIMessage(content="Done!")])
+    a = CalenDealAgent(me, shared, model=model, today=TODAY)
+    a.remember(picks)
+    a.chat("add that pick")
+    assert [d.reason for d in store.calendar("Auto")] == ["for you"]
+
+
 # ---------- search-only chat, no AI key (QA finding onboarding-picks-3) ----------
 import re  # noqa: E402
 

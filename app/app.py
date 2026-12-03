@@ -462,6 +462,8 @@ def stop_goal_ui(session: dict, goal_id: str):
 
 def find_deals(session: dict):
     session["picks"] = matcher.match(POOL, session["profile"], today=today())
+    if session.get("agent"):
+        session["agent"].remember(session["picks"])  # so a chat add of a pick keeps its "Why you"
     return week_view(session)
 
 
