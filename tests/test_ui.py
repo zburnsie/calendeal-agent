@@ -110,7 +110,7 @@ def test_add_selected_does_not_search_again(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("add_selected should reuse the picks, not search again")
     monkeypatch.setattr(app.matcher, "match", boom)
-    monkeypatch.setattr(app.store, "add", lambda name, deals, limit=None: deals)
+    monkeypatch.setattr(app.store, "add", lambda name, deals, limit=None, today=None: deals)
     monkeypatch.setattr(app.store, "calendar", lambda name: [])
     monkeypatch.setattr(app, "calendar_view", lambda s: ("", None, None, ""))
     out = app.add_selected(session, [d.deal_id])
@@ -240,3 +240,37 @@ def test_busy_buttons_reset_even_when_the_action_fails(label):
     action = fns[on_failure[0].trigger_after]
     assert action.outputs and [o._id for o in action.outputs] != [button._id]   # follows the real work, not busy()
     assert any(not f.trigger_only_on_failure for f in resets), f"{label!r} has no reset on success"
+
+
+# ----- when you're free for in-person deals (D27) -----
+
+def test_free_times_are_saved_and_come_back_in_the_form(temp_users, monkeypatch):
+    monkeypatch.setattr(app, "build_session", lambda p: {"profile": p})
+    monkeypatch.setattr(app, "find_deals", lambda s: ("", None, None, ""))
+    monkeypatch.setattr(app, "calendar_view", lambda s: ("", None, None, ""))
+    app.save_and_find("Free Sam", [], "tacos", "", "", "", "", "Provo, UT", 15, False, "Ask me first", 8,
+                      False, "", None, ["Tue", "Thu"], ["Evening (5–9)"])
+    p = temp_users.load_profile("Free Sam")
+    assert p.free_days == ["tue", "thu"] and p.free_times == ["evening"]
+    form = app.profile_to_form(p)
+    assert len(form) == app.FORM_SIZE and form[-2:] == (["Tue", "Thu"], ["Evening (5–9)"])
+    assert "Free for in-person deals" in app.about_md(p)
+
+
+def test_card_shows_the_planned_time():
+    d = Deal("Taco BOGO", "Taco Spot", TODAY, TODAY, channel="in store", when=f"{TODAY.isoformat()}T18:00")
+    assert "6 pm" in app.card(d)
+
+
+# ----- text reminders are only offered when this server can send them (D24) -----
+
+def test_text_reminders_hidden_without_twilio(monkeypatch):
+    for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"):
+        monkeypatch.delenv(k, raising=False)
+    assert not app.reminders.configured()
+    from calendeal.models import UserProfile
+    p = UserProfile(name="P", sms_reminders=True, phone="+18015550100")
+    assert "Text reminders" not in app.about_md(p)
+    for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"):
+        monkeypatch.setenv(k, "x")
+    assert app.reminders.configured() and "Text reminders" in app.about_md(p)

@@ -44,6 +44,9 @@ class Deal:
     # filled in by middleware
     link_safe: bool | None = None   # None = not checked
 
+    # filled in when it goes on the calendar (calendeal/scheduling.py): when to go, for in-person deals
+    when: str = ""                  # "2026-12-08T18:00" local time; "" = all-day event across the deal window
+
     # filled in by the matcher
     score: float = 0.0
     reason: str = ""
@@ -104,6 +107,9 @@ class UserProfile:
     sms_reminders: bool = False
     phone: str = ""                                      # "+18015550100"; only used when sms_reminders is on
     remind_when: list[str] = field(default_factory=lambda: ["start"])  # "start" = morning it starts, "ending" = day before it ends
+    # when they're free for in-person deals (eating out, events, in-store); both empty = all-day events (D27)
+    free_days: list[str] = field(default_factory=list)   # "mon" ... "sun"
+    free_times: list[str] = field(default_factory=list)  # "morning", "afternoon", "evening"
 
     def __post_init__(self) -> None:
         if self.hitl_mode not in HITL_MODES:

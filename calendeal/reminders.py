@@ -109,6 +109,12 @@ class PrintSender:
         return "dry-run"
 
 
+def configured() -> bool:
+    """Can this server actually send texts? The app only offers reminders when it can (D24): a Twilio
+    trial can't send our own message text (error 572006), so without a paid account the option stays hidden."""
+    return all(os.getenv(k, "").strip() for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"))
+
+
 class TwilioSender:
     dry_run = False
 

@@ -27,7 +27,8 @@ import re
 import secrets
 import tempfile
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from datetime import date
 from pathlib import Path
 
 from calendeal.ics import write_ics
@@ -199,22 +200,41 @@ def ics_path(user: str) -> Path:
     return final
 
 
-def add(user: str, deals: list[Deal], limit: int | None = None) -> list[Deal]:
-    """Add deals (skipping duplicates and dismissed ones). Respects the weekly limit if given."""
+def add(user: str, deals: list[Deal], limit: int | None = None, today: date | None = None) -> list[Deal]:
+    """Add deals (skipping duplicates and dismissed ones). Respects the weekly limit if given.
+
+    If the user said when they're free for in-person deals, each in-person deal gets a time on its way
+    in (calendeal/scheduling.py, D27), so every add path (This week, Monitoring, chat) schedules alike.
+    """
+    from calendeal import scheduling
+
     current = calendar(user)
     have = {d.deal_id for d in current}
     gone = dismissed(user)
+    profile = load_profile(user)
     added = []
     for d in deals:
         if d.deal_id in have or d.deal_id in gone:
             continue
         if limit is not None and len(current) >= limit:
             break
+        d = scheduling.assign([d], profile, current, today=today)[0]
         current.append(d)
         have.add(d.deal_id)
         added.append(d)
     _save_calendar(user, current)
     return added
+
+
+def reschedule(user: str, deal_id: str, when: str) -> Deal | None:
+    """Set when to go for a deal already on the calendar ("" = back to all-day). None if it isn't on it."""
+    current = calendar(user)
+    for i, d in enumerate(current):
+        if d.deal_id == deal_id:
+            current[i] = replace(d, when=when)
+            _save_calendar(user, current)
+            return current[i]
+    return None
 
 
 def remove(user: str, deal_id: str, dismiss: bool = True) -> bool:

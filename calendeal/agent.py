@@ -11,7 +11,10 @@ Tools:
   search_deals          semantic search over this week's deal pool (the "R" in RAG)
   weekly_picks          the matcher's picks for this profile
   find_local_deals      targeted live web search ("look extra hard for X") — adds to the pool
-  add_to_calendar       writes to the CalenDeal calendar (paused for approval in approve mode)
+  find_times            open times for an in-person deal that fit when the user is free (D27)
+  add_to_calendar       writes to the CalenDeal calendar (paused for approval in approve mode),
+                        at a chosen time for in-person deals
+  reschedule            moves a deal already on the calendar to another time
   remove_from_calendar  takes a deal off the calendar and never suggests it again
   my_calendar           what's on the calendar now
 """
@@ -28,7 +31,7 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from calendeal import llm, matcher, monitoring, store
+from calendeal import llm, matcher, monitoring, scheduling, store
 from calendeal.middleware import check_before_add
 from calendeal.models import Deal, UserProfile
 from calendeal.tracing import step
@@ -51,6 +54,11 @@ Rules:
   a future deal, create a time-bounded deal goal. Use 7 days for "next week" and 30 days for "next month".
   Report any current matches, and explain that
   future matches will appear in their Monitoring tab when new deals are checked.
+- In-person deals (eating out, events, in-store) go on the calendar at a time they're free{free}.
+  Before adding one, call find_times and choose a slot: one that fits when the deal runs, spread
+  outings across the week (not three on one night), and meals at mealtimes. Pass your choice in
+  add_to_calendar's times. Say when you put it ("Tuesday 6 pm"). If nothing fits, say so; don't force it.
+  If they're busy or want another time, use reschedule. Online deals are all-day; no time needed.
 - Never buy anything, ask for payment info, or message anyone on their behalf.
 """
 
@@ -69,7 +77,15 @@ def _about(profile: UserProfile) -> str:
         bits.append("never show: " + ", ".join(profile.avoid))
     if profile.notes:
         bits.append(f"notes: {profile.notes}")
+    if scheduling.is_set(profile):
+        bits.append("free for in-person deals: " + _free(profile))
     return "; ".join(bits) or "nothing yet"
+
+
+def _free(profile: UserProfile) -> str:
+    days = ", ".join(d.title() for d in profile.free_days) or "any day"
+    times = ", ".join(profile.free_times) or "any time"
+    return f"{days} ({times})"
 
 
 def _fmt(deals: list[Deal]) -> str:
@@ -78,6 +94,8 @@ def _fmt(deals: list[Deal]) -> str:
     lines = []
     for d in deals:
         line = d.short()
+        if d.when:
+            line += f" · planned {scheduling.label(d.when)}"
         if d.reason:
             line += f" — {d.reason}"
         if d.description:
@@ -208,18 +226,50 @@ class CalenDealAgent:
             return _fmt(found[:6]) if found else "The web search found no specific local deals for that."
 
         @tool
-        def add_to_calendar(deal_ids: list[str]) -> str:
-            """Add deals to the user's CalenDeal calendar by id. Only call when the user asked for it."""
+        def find_times(deal_id: str) -> str:
+            """Open times for an in-person deal: inside the deal's dates, when the user is free, on the
+            days/hours the deal runs, and not when another planned outing already is. Call before adding
+            an in-person deal, then pass the time you choose to add_to_calendar."""
+            deals = by_ids([deal_id])
+            if not deals:
+                return "That id isn't in this week's deals."
+            d = deals[0]
+            if not scheduling.in_person(d):
+                return f"{d.title} is online: it goes on the calendar all-day, no time needed."
+            if not scheduling.is_set(agent.profile):
+                return ("They haven't said when they're free (Start tab), so it goes on all-day. "
+                        "You can still pick a time they ask for.")
+            slots = scheduling.options(d, agent.profile, store.calendar(agent.profile.name), today=agent.today)
+            if not slots:
+                return (f"No free time fits {d.title} (runs {d.start:%a %b %d}–{d.end:%a %b %d}"
+                        f"{', only ' + ', '.join(scheduling.DAY_NAMES[i].title() for i in sorted(scheduling.deal_days(d))) if scheduling.deal_days(d) else ''}"
+                        f"; they're free {_free(agent.profile)}). It would go on all-day.")
+            return "Open times (use the value in add_to_calendar's times):\n" + "\n".join(
+                f"- {s} ({scheduling.label(s)})" for s in slots)
+
+        @tool
+        def add_to_calendar(deal_ids: list[str], times: dict[str, str] | None = None) -> str:
+            """Add deals to the user's CalenDeal calendar by id. Only call when the user asked for it.
+            times: optional {deal_id: "YYYY-MM-DDTHH:MM"} for in-person deals, from find_times (or a time
+            they asked for). In-person deals without one get the first free time."""
             deals = by_ids(deal_ids)
             if not deals:
                 return "None of those ids are in this week's deals."
+            chosen = {k.strip("[] "): v for k, v in (times or {}).items()}
+            refused = [d for d in deals if d.deal_id in chosen and not scheduling.fits(d, chosen[d.deal_id], agent.today)]
+            deals = [replace(d, when=chosen[d.deal_id]) if d.deal_id in chosen and d not in refused else d
+                     for d in deals]
             # Guardrails on the one action that changes something (GUARDRAILS.md): no ended deals,
             # and every link is checked with VirusTotal right before it goes on the calendar.
             ended = [d for d in deals if d.is_expired(agent.today)]
             gate = check_before_add([d for d in deals if not d.is_expired(agent.today)])
-            added = store.add(agent.profile.name, gate.allowed, limit=agent.profile.max_deals_per_week)
+            added = store.add(agent.profile.name, gate.allowed, limit=agent.profile.max_deals_per_week,
+                              today=agent.today)
             skipped = len(gate.allowed) - len(added)
             msg = f"Added {len(added)} deal(s) to the CalenDeal calendar."
+            for d in refused:
+                msg += (f" Didn't use the time you gave for {d.title}: the deal runs {scheduling.when_it_runs(d)}"
+                        " (picked the first free time that fits instead).")
             if skipped:
                 msg += f" Skipped {skipped} (already on it, dismissed, or weekly limit reached)."
             if ended:
@@ -227,12 +277,37 @@ class CalenDealAgent:
             if gate.blocked:
                 msg += (" Blocked, VirusTotal flagged the link as unsafe: "
                         f"{', '.join(d.title for d in gate.blocked)}.")
+            if scheduling.is_set(agent.profile):
+                for d in added:
+                    if d.when:
+                        msg += f" {d.title}: planned {scheduling.label(d.when)}."
+                    elif scheduling.in_person(d):
+                        msg += (f" {d.title}: no free time fits (runs {scheduling.when_it_runs(d)}, other outings "
+                                "already planned), so it's on all-day with no set time.")
             unverified = [d for d in added if d.url and d.link_safe is None]
             if unverified:
                 msg += f" {len(unverified)} link(s) couldn't be safety-checked yet; the calendar event says so."
             # Say what's on the calendar now, so the model doesn't need a separate my_calendar call
             # (in approve mode that call would run before the add and report an empty calendar).
             return msg + "\nThe calendar now has:\n" + _fmt_calendar(store.calendar(agent.profile.name))
+
+        @tool
+        def reschedule(deal_id: str, when: str) -> str:
+            """Move a deal that's already on the calendar to another time, "YYYY-MM-DDTHH:MM" (e.g. from
+            find_times, or a time the user asked for). Use when they're busy then or want another day."""
+            on_cal = {d.deal_id: d for d in store.calendar(agent.profile.name)}
+            d = on_cal.get(deal_id.strip("[] "))
+            if d is None:
+                return "That deal isn't on the calendar."
+            if not scheduling.fits(d, when, agent.today):
+                return (f"Can't put it then: the deal runs {scheduling.when_it_runs(d)}; the time must be inside "
+                        "that, not in the past, 6 am–10 pm (and it must be an in-person deal). Try find_times.")
+            moved = store.reschedule(agent.profile.name, d.deal_id, when)
+            msg = f"Moved {moved.title} to {scheduling.label(moved.when)}."
+            others = scheduling.clash(moved, moved.when, store.calendar(agent.profile.name))
+            if others:
+                msg += f" Note: {', '.join(o.title for o in others)} is also planned then."
+            return msg
 
         @tool
         def remove_from_calendar(deal_id: str) -> str:
@@ -251,7 +326,7 @@ class CalenDealAgent:
             return _fmt_calendar(store.calendar(agent.profile.name))
 
         return [search_deals, weekly_picks, find_local_deals, create_deal_goal, list_deal_goals,
-                stop_deal_goal, add_to_calendar, remove_from_calendar, my_calendar]
+                stop_deal_goal, find_times, add_to_calendar, reschedule, remove_from_calendar, my_calendar]
 
     def _build(self):
         middleware = []
@@ -266,6 +341,8 @@ class CalenDealAgent:
             today=(self.today or date.today()).strftime("%A %B %d, %Y"),
             n_on_cal=len(store.calendar(self.profile.name)),
             limit=self.profile.max_deals_per_week,
+            free=f" ({_free(self.profile)})" if scheduling.is_set(self.profile) else
+                 " (they haven't said when, so in-person deals go on all-day unless they ask for a time)",
         )
         return create_agent(self.model, tools=self._tools(), system_prompt=prompt,
                             middleware=middleware, checkpointer=InMemorySaver())
@@ -301,11 +378,14 @@ class CalenDealAgent:
         if "__interrupt__" in result:
             value = result["__interrupt__"][0].value
             requests = value.get("action_requests", []) if isinstance(value, dict) else []
-            ids = []
+            ids, times = [], {}
             for r in requests:
                 ids += r.get("args", {}).get("deal_ids", [])
+                times.update({k.strip("[] "): v for k, v in (r.get("args", {}).get("times") or {}).items()})
             self._n_pending = max(len(requests), 1)
-            pending = self._by_ids(ids)
+            # show the time the agent picked, so "Approve" approves the plan, not just the deal
+            pending = [replace(d, when=times[d.deal_id]) if scheduling.fits(d, times.get(d.deal_id, ""), self.today)
+                       else d for d in self._by_ids(ids)]
             return {"reply": "Want me to add these to your calendar?", "pending": pending}
         return {"reply": self._reply_text(result), "pending": None}
 

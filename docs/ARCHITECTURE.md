@@ -25,7 +25,7 @@ flowchart LR
 
 ## Chat agent tools
 
-`search_deals` (RAG retrieval) · `weekly_picks` · `find_local_deals` (live web search, "look extra hard for X") · `create_deal_goal` / `list_deal_goals` / `stop_deal_goal` · `add_to_calendar` (paused for approval in approve mode) · `remove_from_calendar` · `my_calendar`. The system prompt forbids inventing deals: it may only mention deals the tools return, by id.
+`search_deals` (RAG retrieval) · `weekly_picks` · `find_local_deals` (live web search, "look extra hard for X") · `create_deal_goal` / `list_deal_goals` / `stop_deal_goal` · `find_times` (open slots for an in-person deal that fit when the user is free, D27) · `add_to_calendar` (paused for approval in approve mode; takes the time the agent chose for in-person deals) · `reschedule` (move a planned deal) · `remove_from_calendar` · `my_calendar`. The system prompt forbids inventing deals: it may only mention deals the tools return, by id.
 
 ## Modules
 

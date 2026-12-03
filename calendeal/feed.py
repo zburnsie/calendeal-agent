@@ -29,7 +29,7 @@ from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, Response
 
-from calendeal import store
+from calendeal import scheduling, store
 from calendeal.ics import build_ics, describe
 from calendeal.models import Deal
 
@@ -85,6 +85,10 @@ def google_event_link(deal: Deal) -> str:
         "dates": f"{deal.start:%Y%m%d}/{deal.end + timedelta(days=1):%Y%m%d}",  # all-day end is exclusive
         "details": describe(deal),
     }
+    when = scheduling.parse(deal.when)
+    if when is not None:  # planned for a time they're free (D27): a 1-hour event in Mountain Time
+        params["dates"] = f"{when:%Y%m%dT%H%M%S}/{when + scheduling.LENGTH:%Y%m%dT%H%M%S}"
+        params["ctz"] = os.getenv("CALENDEAL_TIMEZONE", "America/Denver")
     if deal.location:
         params["location"] = deal.location
     return "https://calendar.google.com/calendar/render?" + urlencode(params, quote_via=quote)

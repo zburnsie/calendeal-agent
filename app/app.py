@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 import gradio as gr  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from calendeal import feed, llm, matcher, monitoring, reminders, store  # noqa: E402
+from calendeal import feed, llm, matcher, monitoring, reminders, scheduling, store  # noqa: E402
 from calendeal.agent import CalenDealAgent  # noqa: E402
 from calendeal.middleware import check_before_add  # noqa: E402
 from calendeal.models import CATEGORIES, MAX_DEALS_CAP, Deal, UserProfile  # noqa: E402
@@ -322,6 +322,8 @@ def card(d: Deal, google: bool = False) -> str:
     """One deal. google=True adds an "Add to Google Calendar" link (works on phones, unlike subscribing)."""
     e = html.escape
     ends, soon = _ends(d)
+    if d.when:  # planned for a time they're free (D27)
+        ends, soon = "🕕 " + scheduling.label(d.when), False
     pcts = [int(p) for p in SAVE_PCT_RE.findall(d.title)]
     save = f'<div class="save" aria-hidden="true">{max(pcts)}%<small>OFF</small></div>' if pcts else ""
     tags = "".join(f'<span class="tag">{e(t)}</span>' for t in (d.category or "deal", d.channel) if t)
@@ -356,7 +358,11 @@ def about_md(p: UserProfile) -> str:
         ("Where", f"{p.location or '—'} (within {p.radius_miles} mi)" + (" · prefers online" if p.prefers_online else "")),
         ("Calendar", f"{'adds automatically' if p.hitl_mode == 'auto' else 'asks you first'}, up to {p.max_deals_per_week}/week"),
     ]
-    if p.sms_reminders:
+    if scheduling.is_set(p):
+        days = ", ".join(DAY_LABELS[d] for d in p.free_days) or "any day"
+        times = ", ".join(t for t in p.free_times) or "any time"
+        rows.append(("Free for in-person deals", f"{days} · {times} (in-person deals get a time on your calendar)"))
+    if p.sms_reminders and reminders.configured():
         when = " and ".join(reminders.KINDS[k] for k in p.remind_when if k in reminders.KINDS) or "—"
         rows.append(("Text reminders", f"on, to {reminders.mask(p.phone)} ({when})"))
     if p.notes:
@@ -382,7 +388,9 @@ def parse_brands(s: str) -> dict[str, str]:
 
 
 REMIND_LABELS = {"start": "The morning a deal starts", "ending": "The day before it ends"}
-FORM_SIZE = 15  # fields in the Start form (see `form` in build_ui)
+DAY_LABELS = {"mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat", "sun": "Sun"}
+TIME_LABELS = {"morning": "Morning (9–12)", "afternoon": "Afternoon (12–5)", "evening": "Evening (5–9)"}
+FORM_SIZE = 17  # fields in the Start form (see `form` in build_ui)
 
 
 def profile_to_form(p: UserProfile):
@@ -394,6 +402,7 @@ def profile_to_form(p: UserProfile):
         # The phone number is never put back in the form (anyone can load a saved profile from the
         # dropdown). Leaving the box empty on save keeps the saved number.
         p.sms_reminders, "", [REMIND_LABELS[k] for k in p.remind_when if k in REMIND_LABELS],
+        [DAY_LABELS[d] for d in p.free_days if d in DAY_LABELS], [TIME_LABELS[t] for t in p.free_times if t in TIME_LABELS],
     )
 
 
@@ -498,7 +507,7 @@ def add_with_note(p: UserProfile, gate, extra: str = "") -> tuple[list[Deal], st
     removed = store.dismissed(p.name)
     already = [d for d in gate.allowed if d.deal_id in on_cal]
     earlier = [d for d in gate.allowed if d.deal_id in removed and d.deal_id not in on_cal]
-    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
+    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week, today=today())
     full = len(gate.allowed) - len(already) - len(earlier) - len(added)
     note = f"Added {len(added)} deal(s) to your calendar." + extra
     if already:
@@ -542,7 +551,7 @@ def week_view(session: dict):
     added_note = ""
     if p.hitl_mode == "auto":
         gate = check_before_add(picks)  # VirusTotal right before anything goes on the calendar
-        added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
+        added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week, today=today())
         added_note = (f"✅ Added {len(added)} new deal(s) to your CalenDeal calendar automatically. "
                       "They show up on your phone once you've subscribed above." + blocked_note(gate.blocked))
         choices = gr.update(choices=[], value=[], visible=False)
@@ -573,7 +582,7 @@ def reminder_settings(name: str, sms_on: bool, phone: str, when: list[str]) -> t
 
 
 def save_and_find(name, cats, interests, stores, brands, avoid, notes, location, radius, online, mode, limit,
-                  sms_on=False, phone="", when=None, request: gr.Request = None):
+                  sms_on=False, phone="", when=None, free_days=None, free_times=None, request: gr.Request = None):
     if not (name or "").strip():
         raise gr.Error("Add your name first.")
     sms_on, phone, kinds = reminder_settings(name.strip(), bool(sms_on), phone, when)
@@ -583,6 +592,8 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
         location=location or "", radius_miles=int(radius), prefers_online=bool(online),
         hitl_mode="approve" if mode == "Ask me first" else "auto", max_deals_per_week=int(limit),
         sms_reminders=sms_on, phone=phone, remind_when=kinds,
+        free_days=[k for k, v in DAY_LABELS.items() if v in (free_days or [])],
+        free_times=[k for k, v in TIME_LABELS.items() if v in (free_times or [])],
     )
     if not p.text().strip():
         # Nothing to match on: every deal scores 0 and none show up (QA onboarding-picks-6). Nothing is saved.
@@ -778,7 +789,15 @@ def build() -> gr.Blocks:
                 radius = gr.Slider(1, 50, value=15, step=1, label="How far will you go? (miles)")
                 mode = gr.Radio(["Ask me first", "Add automatically"], value="Ask me first", label="Adding to your calendar")
                 limit = gr.Slider(1, MAX_DEALS_CAP, value=8, step=1, label="Most deals per week")
-                with gr.Accordion("Text reminders (optional)", open=False):
+                with gr.Accordion("When are you free for in-person deals? (optional)", open=False):
+                    gr.Markdown("<small>Eating out, movies, in-store sales: CalenDeal puts them on your calendar at a "
+                                "time that works, instead of all day. Online deals stay all-day. We never look at "
+                                "your own calendar, only what you pick here.</small>")
+                    free_days = gr.CheckboxGroup(list(DAY_LABELS.values()), label="Days")
+                    free_times = gr.CheckboxGroup(list(TIME_LABELS.values()), label="Times")
+                # Hidden unless this server can send texts (Twilio set up): no promises we can't keep, and no
+                # phone numbers collected for nothing (D24). The send script and its dry run still work.
+                with gr.Accordion("Text reminders (optional)", open=False, visible=reminders.configured()):
                     sms_on = gr.Checkbox(label="Text me reminders about deals on my CalenDeal calendar")
                     phone = gr.Textbox(label="Your mobile number", placeholder="801-555-0100",
                                        info="Leave empty to keep a number you saved before.")
@@ -835,7 +854,7 @@ def build() -> gr.Blocks:
                 gr.Examples(chat_examples(), inputs=msg)
 
         form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit,
-                sms_on, phone, when]
+                sms_on, phone, when, free_days, free_times]
         existing.change(load_existing, existing, form)
         # The button resets on success and on failure (a gr.Error like "Add your name first." stops
         # a plain .then chain, which left it stuck on "Finding your deals…": QA onboarding-picks-1).
