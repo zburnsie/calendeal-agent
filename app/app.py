@@ -627,7 +627,7 @@ def chat_examples() -> list[str]:
         return ["What are my best deals this week?", "Any deals on detergent?",
                 "Add the pizza deal to my calendar", "What's on my calendar?",
                 "Look for oil change deals near me"]
-    return ["Any deals on detergent?", "Any winter jacket deals?", "Running shoes on sale?",
+    return ["Movie ticket deals?", "Any winter jacket deals?", "Running shoes on sale?",
             "Look for oil change deals near me"]
 
 

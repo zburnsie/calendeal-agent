@@ -99,7 +99,8 @@ FALLBACK_REPLY = "Sorry, I didn't catch that. Could you say it another way?"
 
 # Search-only chat (no AI key) talks to students, not developers: plain words, no deal ids.
 SEARCH_ONLY_NOTE = ("Chat can only search deals right now (no AI key), so it can't change your calendar "
-                    "or see what's on it. To add a deal, use This week.")
+                    "or see what's on it. To add your picks, use This week. To watch for deals like these, "
+                    "save a goal on Monitoring.")
 NO_GOOD_MATCHES = "No good matches. Try other words, like a store or something you need."
 
 
@@ -331,8 +332,8 @@ class CalenDealAgent:
     @step("chat turn")
     def chat(self, message: str) -> dict:
         if self.graph is None:
-            # No LLM key: still useful. Plain semantic search, no generation; weak hits are dropped.
-            hits = matcher.search(self.pool, self.profile, message, k=6, today=self.today, strong_only=True)
+            # No LLM key: still useful. Plain semantic search, no generation.
+            hits = matcher.search(self.pool, self.profile, message, k=6, today=self.today)
             return {"reply": f"{SEARCH_ONLY_NOTE}\n\n{_fmt_plain(hits)}", "pending": None}
         return self._run({"messages": [{"role": "user", "content": message}]})
 

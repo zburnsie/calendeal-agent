@@ -4,7 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from calendeal import store
-from calendeal.agent import EMPTY_RETRIES, NUDGE, CalenDealAgent
+from calendeal.agent import EMPTY_RETRIES, NUDGE, SEARCH_ONLY_NOTE, CalenDealAgent
 from calendeal.matcher import Pick, Picks, rerank_with_llm, search
 from calendeal.models import UserProfile
 from calendeal.sources import sample
@@ -218,7 +218,8 @@ def test_search_only_reply_is_plain_and_says_what_chat_cant_do(search_only):
         out = search_only.chat(message)
         reply = out["reply"]
         assert out["pending"] is None
-        assert "can't change your calendar" in reply and "This week" in reply
+        assert reply.startswith(SEARCH_ONLY_NOTE)
+        assert "can't change your calendar" in reply and "use This week" in reply and "on Monitoring" in reply
         assert "LLM" not in reply and not RAW_ID.search(reply)
 
 
@@ -228,7 +229,12 @@ def test_search_only_shows_matches_without_ids(search_only):
     assert not RAW_ID.search(reply)
 
 
-def test_search_only_says_no_good_matches_for_weak_hits(search_only):
-    reply = search_only.chat("asdfgh")["reply"]
-    assert "No good matches" in reply
-    assert "@" not in reply  # no unrelated deals listed
+def test_search_only_says_no_good_matches_only_when_nothing_is_found(search_only):
+    search_only.pool = []  # nothing to search
+    reply = search_only.chat("running shoes")["reply"]
+    assert "No good matches" in reply and "@" not in reply
+
+
+def test_search_only_keeps_exact_hits(search_only):
+    reply = search_only.chat("running shoes")["reply"]
+    assert "Running shoes 40% off" in reply and "No good matches" not in reply

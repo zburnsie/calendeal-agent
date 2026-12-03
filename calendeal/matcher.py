@@ -67,10 +67,6 @@ def _embed_available() -> bool:
         return False
 
 
-# Below these a search hit is noise: gibberish or "what's on my calendar?" still scores something.
-# Checked by hand on the deal snapshot (embed: "oil change" ~0.43, "asdfgh" ~0.25).
-MIN_GOOD_SCORE = {"embed": 0.4, "tfidf": 0.1}
-
 
 @step("semantic search (profile)")
 def retrieve(
@@ -114,13 +110,11 @@ def search(
     retriever: str = "auto",
     today: date | None = None,
     respect_categories: bool = False,
-    strong_only: bool = False,
 ) -> list[Deal]:
     """Semantic search for the chat agent: the user's question, not their whole profile, is the query.
 
     Still applies the safety filters (expired, flagged links), the avoid list and brand loyalty.
     Categories are NOT enforced by default: if they ask about tires, show tires.
-    strong_only drops weak hits (MIN_GOOD_SCORE), so an unrelated question returns [] instead of noise.
     """
     if not respect_categories:
         profile = UserProfile(**{**profile.__dict__, "categories": []})
@@ -132,8 +126,7 @@ def search(
     scores = _embed_scores(deals, query) if retriever == "embed" else _tfidf_scores(deals, query)
     scored = [replace(d, score=round(s, 4)) for d, s in zip(deals, scores)]  # copies, see module doc
     ranked = sorted(scored, key=lambda d: d.score, reverse=True)
-    floor = MIN_GOOD_SCORE.get(retriever, 0.0) if strong_only else 0.0
-    return [d for d in ranked if d.score > 0 and d.score >= floor][:k]
+    return [d for d in ranked if d.score > 0][:k]
 
 
 # ---------- 4. rerank ----------
