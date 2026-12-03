@@ -243,3 +243,36 @@ def test_check_button_and_new_goal_run_one_check(app, app_session):
     assert raw_goals("A") == before  # same snapshot, nothing new
     app.create_goal_ui(session, "laptop stand", 7)
     assert store.goals("A")[0]["checked_on"] == TODAY.isoformat()
+
+
+# ---------- monitoring-3: the add note says what was skipped and why ----------
+
+def test_add_matches_note_counts_already_added_and_limit(app):
+    p = UserProfile(name="A", max_deals_per_week=8)
+    store.save_profile(p)
+    six = laptops(6)
+    store.add("A", laptops(4, start=100) + six[:1])  # 5 on the calendar, one of them among the six
+    session = {"profile": p, "monitor_deals": six}
+    _, _, _, note, *_ = app.add_monitor_matches(session, [d.deal_id for d in six])
+    assert len(store.calendar("A")) == 8
+    assert "Added 3 deal(s)" in note
+    assert "1 was already on your calendar" in note
+    assert "2 not added: your calendar is full (limit 8)" in note
+
+
+def test_add_matches_note_is_plain_when_everything_fits(app):
+    p = user("A")
+    deals = laptops(2)
+    _, _, _, note, *_ = app.add_monitor_matches({"profile": p, "monitor_deals": deals}, [d.deal_id for d in deals])
+    assert note == "Added 2 deal(s) to your calendar."
+
+
+def test_matches_already_on_the_calendar_are_marked(app, app_session):
+    session = app.build_session(app_session)
+    app.check_monitoring(session)
+    first = session["monitor_deals"][0]
+    store.add("A", [first])
+    _, choices, _ = app.monitoring_view(session)
+    labels = dict((v, k) for k, v in choices["choices"])
+    assert labels[first.deal_id].endswith("(on your calendar)")
+    assert sum(lbl.endswith("(on your calendar)") for lbl in labels.values()) == 1

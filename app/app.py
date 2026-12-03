@@ -413,7 +413,9 @@ def monitoring_view(session: dict):
     summary = "<div class='empty'>No deal goals yet. Tell CalenDeal what to watch for, or set one up below.</div>"
     if sections:
         summary = "".join(sections)
-    deal_options = [(choice_label(d), d.deal_id) for d in session["monitor_deals"]]
+    on_cal = {d.deal_id for d in store.calendar(p.name)}
+    deal_options = [(choice_label(d) + (" (on your calendar)" if d.deal_id in on_cal else ""), d.deal_id)
+                    for d in session["monitor_deals"]]
     goal_options = [(f'{g["query"]} (through {g.get("expires_on", "?")})', g["id"])
                     for g in saved_goals if g.get("active", True) and (monitoring.goal_end(g) or date.min) >= as_of]
     return summary, gr.update(choices=deal_options, value=[]), gr.update(choices=goal_options, value=None)
@@ -455,11 +457,23 @@ def add_monitor_matches(session: dict, ids: list[str]):
         raise gr.Error("Fill out the Start tab first.")
     selected = set(ids or [])
     deals = [d for d in session.get("monitor_deals", []) if d.deal_id in selected]
+    p = session["profile"]
     gate = check_before_add(deals)
-    added = store.add(session["profile"].name, gate.allowed,
-                      limit=session["profile"].max_deals_per_week)
+    on_cal = {d.deal_id for d in store.calendar(p.name)}
+    removed = store.dismissed(p.name)
+    already = [d for d in gate.allowed if d.deal_id in on_cal]
+    earlier = [d for d in gate.allowed if d.deal_id in removed and d.deal_id not in on_cal]
+    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
+    full = len(gate.allowed) - len(already) - len(earlier) - len(added)
     view, choices, goals = monitoring_view(session)
-    note = f"Added {len(added)} deal(s) to your calendar." + blocked_note(gate.blocked)
+    note = f"Added {len(added)} deal(s) to your calendar."
+    if already:
+        note += f" {len(already)} {'was' if len(already) == 1 else 'were'} already on your calendar."
+    if earlier:
+        note += f" {len(earlier)} not added because you removed {'it' if len(earlier) == 1 else 'them'} before."
+    if full:
+        note += f" {full} not added: your calendar is full (limit {p.max_deals_per_week}). Remove some to make room."
+    note += blocked_note(gate.blocked)
     return view, choices, goals, note, *calendar_view(session)
 
 
