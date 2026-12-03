@@ -199,4 +199,36 @@ def test_add_says_when_each_deal_is_planned_or_that_nothing_fit():
     a, b = deal("Tacos"), deal("$5 Tuesdays")
     _, tool_out = chat(p, [a, b], [tool_call("add_to_calendar", {"deal_ids": [a.deal_id, b.deal_id]})])
     assert "Tacos: planned Tue Dec 8, 6 pm" in tool_out[0]
-    assert "$5 Tuesdays: no free time fits" in tool_out[0]  # Tuesday evening is taken by the tacos
+    assert "$5 Tuesdays: no open time (their free times on those days are already taken" in tool_out[0]  # by the tacos
+
+
+# ----- saying why nothing fits -----
+
+def test_why_no_time_when_this_weeks_tuesday_has_passed():
+    d = deal("$5 Tuesdays", start=date(2026, 12, 1), end=date(2026, 12, 7))
+    p = person(days=("tue", "thu"))
+    assert options(d, p, today=date(2026, 12, 3)) == []
+    why = scheduling.why_no_time(d, p, today=date(2026, 12, 3))
+    assert "Tue Dec 1" in why and "already passed" in why
+
+
+def test_why_no_time_when_they_are_never_free_that_day():
+    why = scheduling.why_no_time(deal("$5 Tuesdays"), person(days=("sat",)), today=MON)
+    assert "only runs on Tuesdays" in why
+
+
+def test_why_no_time_when_slots_are_taken():
+    p = person(days=("tue",))
+    taken = assign([deal("Tacos")], p, today=MON)
+    assert "already taken" in scheduling.why_no_time(deal("Movie"), p, taken, today=MON)
+
+
+def test_find_times_explains_the_reason():
+    p = person(days=("tue", "thu"), hitl_mode="auto")
+    store.save_profile(p)
+    d = deal("$5 Tuesdays", start=date(2026, 12, 1), end=date(2026, 12, 7))
+    model = ScriptedModel(script=[tool_call("find_times", {"deal_id": d.deal_id}), AIMessage(content="ok")])
+    a = CalenDealAgent(p, [d], model=model, today=date(2026, 12, 3))
+    a.chat("when can I go?")
+    out = next(m.content for m in a.graph.get_state(a.config).values["messages"] if m.type == "tool")
+    assert "already passed" in out and "Tue Dec 1" in out

@@ -14,6 +14,12 @@ Template:
 
 ---
 
+## 2026-12-03 — Tessa (+ Claude) — branch `tessa/schedule-reasons`
+**Did:** When no free time fits an in-person deal, the agent now says why in plain words (`scheduling.why_no_time`): the deal's only matching day already passed this week, they're never free on the day the deal runs, the deal's hours are outside their free times, or their free slots are taken by other outings. Found testing on Thursday: "$5 Tuesdays" (Dec 1–7) had no slot because Tue Dec 1 had passed, but the agent only said it "didn't fit your schedule" to someone free on Tuesdays. Live check: it now explains that and offers all-day or a deal goal. 232 tests.
+**Left / next:** Our deal data treats weekly specials ("$5 Tuesdays") as one week long; a recurring-deal field would let it plan next week's Tuesday.
+**Broken or unsure:** Nothing known.
+**Files touched:** `calendeal/scheduling.py`, `calendeal/agent.py`, `tests/test_scheduling.py`, `docs/HANDOFF.md`.
+
 ## 2026-12-03 — Tessa (+ Claude) — branch `tessa/availability`
 **Did:** Availability planning (D27). Start tab → "When are you free for in-person deals? (optional)": days + morning/afternoon/evening. In-person deals (eating out, events, in-store) now go on the calendar as a 1-hour event at a free time instead of all day; online deals stay all-day. New `calendeal/scheduling.py` finds slots inside the deal's dates, on the days/hours the deal names ("$5 Tuesdays", "happy hour 2-5 pm"), not clashing with another planned outing; `store.add` schedules on every add path. Agent: new `find_times` and `reschedule` tools, and `add_to_calendar` takes the time it chose (checked by `scheduling.fits`; a refused time falls back to the first free slot and the agent is told why). Calendar file: timed events in Mountain Time (VTIMEZONE), reminder 1 hour before; Google's "+ Google Calendar" link uses the time too. Approval cards show the planned time. Live test (DeepSeek): it searched, called find_times for both deals, spread them out, explained, and rescheduled on "I'm busy Tuesday"; that test caught a "$5 Tuesdays" deal being put on Thursday, now fixed. Guardrail check still 10/10. Includes #19's Chroma fix (merged in, so this branch can be tested). 227 unit tests + 53 browser tests.
 **Also:** Text reminders are now hidden in the app unless Twilio is set up on that server (D24a, `reminders.configured()`); PRIORITIES 2.12 is ⏸ later with the steps to turn it back on. The browser-test server sets placeholder Twilio values so its reminder-validation test still runs.

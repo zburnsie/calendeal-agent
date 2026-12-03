@@ -241,9 +241,9 @@ class CalenDealAgent:
                         "You can still pick a time they ask for.")
             slots = scheduling.options(d, agent.profile, store.calendar(agent.profile.name), today=agent.today)
             if not slots:
-                return (f"No free time fits {d.title} (runs {d.start:%a %b %d}–{d.end:%a %b %d}"
-                        f"{', only ' + ', '.join(scheduling.DAY_NAMES[i].title() for i in sorted(scheduling.deal_days(d))) if scheduling.deal_days(d) else ''}"
-                        f"; they're free {_free(agent.profile)}). It would go on all-day.")
+                why = scheduling.why_no_time(d, agent.profile, store.calendar(agent.profile.name), today=agent.today)
+                return (f"No open time for {d.title}: {why}. (Deal runs {scheduling.when_it_runs(d)}; they're free "
+                        f"{_free(agent.profile)}.) Tell them the reason in plain words. It can still go on all-day.")
             return "Open times (use the value in add_to_calendar's times):\n" + "\n".join(
                 f"- {s} ({scheduling.label(s)})" for s in slots)
 
@@ -282,8 +282,9 @@ class CalenDealAgent:
                     if d.when:
                         msg += f" {d.title}: planned {scheduling.label(d.when)}."
                     elif scheduling.in_person(d):
-                        msg += (f" {d.title}: no free time fits (runs {scheduling.when_it_runs(d)}, other outings "
-                                "already planned), so it's on all-day with no set time.")
+                        why = scheduling.why_no_time(d, agent.profile, store.calendar(agent.profile.name),
+                                                     today=agent.today)
+                        msg += f" {d.title}: no open time ({why}), so it's on all-day with no set time."
             unverified = [d for d in added if d.url and d.link_safe is None]
             if unverified:
                 msg += f" {len(unverified)} link(s) couldn't be safety-checked yet; the calendar event says so."

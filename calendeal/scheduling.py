@@ -148,6 +148,34 @@ def when_it_runs(deal: Deal) -> str:
     return out
 
 
+def why_no_time(deal: Deal, profile: UserProfile, calendar: list[Deal] = (), today: date | None = None,
+                now: datetime | None = None) -> str:
+    """Plain-words reason options() found nothing, so the agent can say it ("the only Tuesday in this
+    deal's dates, Tue Dec 1, has already passed") instead of a vague "doesn't fit your schedule"."""
+    today = today or date.today()
+    if deal.end < today:
+        return "the deal has ended"
+    days = {DAYS.index(d) for d in profile.free_days if d in DAYS} or set(range(7))
+    only = deal_days(deal)
+    usable = days & only if only else days
+    left = [deal.start + timedelta(n) for n in range((deal.end - deal.start).days + 1)]
+    upcoming = [d for d in left if d >= today]
+    if only and not (days & only):
+        names = "/".join(DAY_NAMES[i].title() + "s" for i in sorted(only))
+        return f"it only runs on {names}, and they aren't free that day"
+    past = [d for d in left if d < today and d.weekday() in usable]
+    if not any(d.weekday() in usable for d in upcoming):
+        if past:
+            gone = ", ".join(f"{d:%a %b} {d.day}" for d in past)
+            return (f"the only day in the deal's dates that works for them ({gone}) has already passed; "
+                    f"the deal ends {deal.end:%a %b} {deal.end.day}")
+        return f"none of their free days fall between {deal.start:%a %b} {deal.start.day} and {deal.end:%a %b} {deal.end.day}"
+    hours = deal_hours(deal)
+    if hours:
+        return f"it only runs {when_it_runs(deal).split(', ')[-1]}, outside the times they're free"
+    return "their free times on those days are already taken by other planned outings (or have passed today)"
+
+
 def clash(deal: Deal, when: str, calendar: list[Deal]) -> list[Deal]:
     """Other planned outings in the same part of the same day."""
     t = parse(when)
