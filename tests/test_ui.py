@@ -111,7 +111,7 @@ def test_add_selected_does_not_search_again(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("add_selected should reuse the picks, not search again")
     monkeypatch.setattr(app.matcher, "match", boom)
-    monkeypatch.setattr(app.store, "add", lambda name, deals, limit=None, today=None: deals)
+    monkeypatch.setattr(app.store, "add", lambda name, deals, limit=None, today=None, bring_back=False: deals)
     monkeypatch.setattr(app.store, "calendar", lambda name: [])
     monkeypatch.setattr(app, "calendar_view", lambda s: ("", None, None, ""))
     out = app.add_selected(session, [d.deal_id])
@@ -275,3 +275,14 @@ def test_text_reminders_hidden_without_twilio(monkeypatch):
     for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"):
         monkeypatch.setenv(k, "x")
     assert app.reminders.configured() and "Text reminders" in app.about_md(p)
+
+
+def test_add_button_brings_back_a_deal_removed_earlier(temp_users):
+    from calendeal.middleware import LinkGate
+    from calendeal.models import UserProfile
+    p = UserProfile(name="Back Again")
+    d = Deal("Taco BOGO", "Taco Spot", TODAY, TODAY)
+    temp_users.add(p.name, [d])
+    temp_users.remove(p.name, d.deal_id)
+    added, note = app.add_with_note(p, LinkGate([d], []))
+    assert [x.deal_id for x in added] == [d.deal_id] and "Brought back 1 you'd removed before" in note

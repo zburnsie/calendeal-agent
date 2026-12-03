@@ -240,9 +240,9 @@ class CalenDealAgent:
                         "You can still pick a time they ask for.")
             slots = scheduling.options(d, agent.profile, store.calendar(agent.profile.name), today=agent.today)
             if not slots:
-                return (f"No free time fits {d.title} (runs {d.start:%a %b %d}–{d.end:%a %b %d}"
-                        f"{', only ' + ', '.join(scheduling.DAY_NAMES[i].title() for i in sorted(scheduling.deal_days(d))) if scheduling.deal_days(d) else ''}"
-                        f"; they're free {_free(agent.profile)}). It would go on all-day.")
+                why = scheduling.why_no_time(d, agent.profile, store.calendar(agent.profile.name), today=agent.today)
+                return (f"No open time for {d.title}: {why}. (Deal runs {scheduling.when_it_runs(d)}; they're free "
+                        f"{_free(agent.profile)}.) Tell them the reason in plain words. It can still go on all-day.")
             return "Open times (use the value in add_to_calendar's times):\n" + "\n".join(
                 f"- {s} ({scheduling.label(s)})" for s in slots)
 
@@ -262,15 +262,21 @@ class CalenDealAgent:
             # and every link is checked with VirusTotal right before it goes on the calendar.
             ended = [d for d in deals if d.is_expired(agent.today)]
             gate = check_before_add([d for d in deals if not d.is_expired(agent.today)])
+            removed = store.dismissed(agent.profile.name)
+            # add_to_calendar only runs when they asked (and approved, in approve mode), so a deal they
+            # removed earlier comes back. Suggestions and auto-add still never bring it back.
             added = store.add(agent.profile.name, gate.allowed, limit=agent.profile.max_deals_per_week,
-                              today=agent.today)
+                              today=agent.today, bring_back=True)
             skipped = len(gate.allowed) - len(added)
             msg = f"Added {len(added)} deal(s) to the CalenDeal calendar."
+            back = [d.title for d in added if d.deal_id in removed]
+            if back:
+                msg += f" They had removed {', '.join(back)} before; it's back because they asked."
             for d in refused:
                 msg += (f" Didn't use the time you gave for {d.title}: the deal runs {scheduling.when_it_runs(d)}"
                         " (picked the first free time that fits instead).")
             if skipped:
-                msg += f" Skipped {skipped} (already on it, dismissed, or weekly limit reached)."
+                msg += f" Skipped {skipped} (already on it, or weekly limit reached)."
             if ended:
                 msg += f" Not added, the deal has ended: {', '.join(d.title for d in ended)}."
             if gate.blocked:
@@ -281,8 +287,9 @@ class CalenDealAgent:
                     if d.when:
                         msg += f" {d.title}: planned {scheduling.label(d.when)}."
                     elif scheduling.in_person(d):
-                        msg += (f" {d.title}: no free time fits (runs {scheduling.when_it_runs(d)}, other outings "
-                                "already planned), so it's on all-day with no set time.")
+                        why = scheduling.why_no_time(d, agent.profile, store.calendar(agent.profile.name),
+                                                     today=agent.today)
+                        msg += f" {d.title}: no open time ({why}), so it's on all-day with no set time."
             unverified = [d for d in added if d.url and d.link_safe is None]
             if unverified:
                 msg += (f" {len(unverified)} link(s) aren't known to VirusTotal yet (not flagged); the calendar event "

@@ -200,8 +200,13 @@ def ics_path(user: str) -> Path:
     return final
 
 
-def add(user: str, deals: list[Deal], limit: int | None = None, today: date | None = None) -> list[Deal]:
+def add(user: str, deals: list[Deal], limit: int | None = None, today: date | None = None,
+        bring_back: bool = False) -> list[Deal]:
     """Add deals (skipping duplicates and dismissed ones). Respects the weekly limit if given.
+
+    Deals the user removed are skipped, so suggestions and auto-add never put them back. bring_back=True
+    is for when the user picks the deal themselves (an Add button, or asking in chat): it's added again
+    and no longer counts as removed.
 
     If the user said when they're free for in-person deals, each in-person deal gets a time on its way
     in (calendeal/scheduling.py, D27), so every add path (This week, Monitoring, chat) schedules alike.
@@ -213,15 +218,20 @@ def add(user: str, deals: list[Deal], limit: int | None = None, today: date | No
     gone = dismissed(user)
     profile = load_profile(user)
     added = []
+    returning = set()
     for d in deals:
-        if d.deal_id in have or d.deal_id in gone:
+        if d.deal_id in have or (d.deal_id in gone and not bring_back):
             continue
         if limit is not None and len(current) >= limit:
             break
         d = scheduling.assign([d], profile, current, today=today)[0]
+        if d.deal_id in gone:
+            returning.add(d.deal_id)
         current.append(d)
         have.add(d.deal_id)
         added.append(d)
+    if returning:
+        _put(user, "dismissed.json", json.dumps(sorted(gone - returning)))
     _save_calendar(user, current)
     return added
 
