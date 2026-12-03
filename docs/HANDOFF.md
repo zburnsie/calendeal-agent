@@ -20,6 +20,30 @@ Template:
 **Broken or unsure:** Haven't seen Google accept it yet (needs the deploy). What we found testing on the hosted app: the failing link was the default "Example Student" profile (0 deals); a link for a profile with deals (Grocery Saver Gabe, 1 deal) is a valid file and should add fine. Each saved name has its own link: add deals under the same name whose link you subscribe to. Apple showed events right away because it was subscribed to a profile with deals and refreshes faster. The placeholder is fixed text, not a deal: no link, not saved to the user's calendar, not seen by the agent, so it doesn't bypass the middleware/HITL. If the team would rather not show it, alternatives: a time-zone-only file (valid, but untested with Google) or telling Google users to add a deal before subscribing.
 **Files touched:** `calendeal/ics.py`, `calendeal/feed.py`, `app/app.py`, `tests/test_feed.py`, `tests/test_ui.py`, `docs/HANDOFF.md`.
 
+## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring-relevance`
+
+**Did:** Tightened noisy goal matches. Retrieval now considers at most 12 candidates; a goal-specific relevance pass keeps at most 3 direct matches per check and 8 currently active matches per goal. Existing legacy results are hidden until re-screened; the scheduled agent requalifies them and keeps only the best direct fits. With no LLM, matching falls back to strict goal-term overlap. The Monitoring tab now hides unqualified and expired results.
+
+**Left / next:** Add/run focused tests for candidate qualification, old-history screening, and the result caps; then merge and re-run the production monitoring workflow.
+
+**Broken or unsure:** No tests were added or run in this session. The relevance quality depends on the LLM's structured output when agentic mode is enabled. Existing old records are not deleted; rejected ones are retained with `qualified: false` and hidden from the UI.
+
+**Files touched:** `app/app.py`, `calendeal/monitoring.py`, `docs/ARCHITECTURE.md`, `docs/HANDOFF.md`.
+
+---
+
+## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring`
+
+**Did:** Added time-bounded deal goals. Users can create them from the Monitoring tab or ask the chat agent to watch for a query, list/stop goals, and see snapshot matches. Goals and match history persist through the existing local-file/Postgres store. Matches can be explicitly added to the calendar through the existing VirusTotal gate. Added `python -m calendeal.main monitor` and a daily GitHub Actions workflow. The workflow fetches RSS deals, then runs a constrained LLM agent per active goal; if the snapshot has no clear fit, it can call one focused web search (Tavily when configured), at most once per goal every three days. That agent has no calendar-write or messaging tools.
+
+**Left / next:** Confirm Render deployed main commit `476ff37`; the repository notes that the Render service was not yet verified. Configure the GitHub Actions `DATABASE_URL`, `DEEPSEEK_API`, and `TAVILY_API_KEY` secrets, then run the monitoring workflow manually. Add focused tests for goal expiry, deduplication, persistence, agent search decisions, and calendar gating before relying on the feature.
+
+Deployment follow-up checklist for the next agent: [`DEPLOYMENT_HANDOFF.md`](DEPLOYMENT_HANDOFF.md).
+
+**Broken or unsure:** No tests were added or run for deal monitoring. Matches are shown the next time the user opens the Monitoring tab; there is no push/email/SMS alert. The scheduled workflow needs `DATABASE_URL` (Render's External Database URL), plus `DEEPSEEK_API` and `TAVILY_API_KEY` secrets. Reverting code will not remove records already saved in Postgres or undo API usage.
+
+**Files touched:** `.github/workflows/deal-monitoring.yml`, `README.md`, `app/app.py`, `calendeal/agent.py`, `calendeal/main.py`, `calendeal/monitoring.py` (new), `calendeal/sources/local_search.py`, `calendeal/store.py`, `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`, `docs/HANDOFF.md`, `docs/PRIORITIES.md`.
+
 ## 2026-12-02 — Tessa (+ Claude) — branch `tessa/sms-reminders` (built on `tessa/langsmith-tracing`, PR #14)
 
 **Did:** Opt-in **text reminders** (Tier 2.12, D24). Start tab → "Text reminders (optional)": checkbox, mobile number, when (morning a deal starts / day before it ends). `calendeal/reminders.py` works out what's due, writes the text (store, code, link, "Reply STOP to opt out"), and sends through Twilio's REST API. `scripts/send_reminders.py` sends today's reminders: **dry run by default**, `--send` for real, `--date` to demo on the sample deals. Guardrails: opt-in only, 3 texts/user/day, never the same reminder twice, numbers masked everywhere (`•••0100`), a saved number is never refilled into the form. The agent still has no messaging tool. Dry run checked on a throwaway user. 123 tests.
