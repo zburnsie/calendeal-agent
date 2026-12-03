@@ -756,14 +756,20 @@ def build() -> gr.Blocks:
     return demo
 
 
-def serve() -> None:
-    """One server for both the app and the calendar subscribe feeds (/feed/<token>.ics)."""
-    import uvicorn
+def make_api():
+    """One app for both the Gradio UI and the calendar subscribe feeds (/feed/<token>.ics)."""
     from fastapi import FastAPI
 
     api = feed.add_routes(FastAPI())  # feed route first: the Gradio mount at "/" catches everything else
-    api = gr.mount_gradio_app(api, build(), path="/", theme=THEME, css=CSS, allowed_paths=[str(ROOT / "data")])
-    uvicorn.run(api, host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "7860")))
+    # No allowed_paths: nothing in data/ is served as a static file (user data lives in data/users/).
+    # The .ics download is a per-request temp copy that Gradio caches and serves itself.
+    return gr.mount_gradio_app(api, build(), path="/", theme=THEME, css=CSS)
+
+
+def serve() -> None:
+    import uvicorn
+
+    uvicorn.run(make_api(), host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "7860")))
 
 
 if __name__ == "__main__":

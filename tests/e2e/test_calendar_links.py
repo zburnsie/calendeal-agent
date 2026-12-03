@@ -62,3 +62,17 @@ def test_each_calendar_deal_has_a_google_button_that_works_on_phones(page_on):
         box = page.locator(".sub").filter(has_text="Get these deals").first
         expect(box.locator(".gphone")).to_be_visible()
         expect(box.get_by_role("button", name=re.compile("Copy my calendar link"))).to_be_visible()
+
+
+def test_ics_download_works_and_hides_user_folders(page_on, app_url):
+    name, page = page_on
+    sign_up(page, f"E2E Download {name}")
+    add_first_picks(page, 1)
+    page.get_by_role("tab", name="Calendar").click()
+    page.get_by_text("One-time download instead (.ics file)").click()
+    link = page.locator("a[data-testid=download-link]").first
+    expect(link).to_be_visible(timeout=30_000)
+    href = link.get_attribute("href")
+    assert href.endswith("/calendeal.ics") and "/data/" not in href and "users" not in href  # temp copy, no user folder
+    body = page.request.get(href if href.startswith("http") else app_url + href).text()
+    assert body.startswith("BEGIN:VCALENDAR") and "BEGIN:VEVENT" in body

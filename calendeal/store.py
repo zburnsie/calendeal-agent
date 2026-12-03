@@ -24,6 +24,7 @@ import json
 import os
 import re
 import secrets
+import tempfile
 import threading
 from dataclasses import asdict
 from pathlib import Path
@@ -41,7 +42,7 @@ def slug(name: str) -> str:
 
 
 def user_dir(user: str) -> Path:
-    """Local folder for this user (data files without a database; the .ics download either way)."""
+    """Local folder for this user's data files when there's no database. Never served over HTTP."""
     d = USERS / slug(user)
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -177,14 +178,18 @@ def calendar(user: str) -> list[Deal]:
     return [Deal.from_dict(d) for d in _read_json(user, "calendar.json", [])]
 
 
-def _save_calendar(user: str, deals: list[Deal]) -> Path:
+def _save_calendar(user: str, deals: list[Deal]) -> None:
     _put(user, "calendar.json", json.dumps([x.to_dict() | {"reason": x.reason} for x in deals], indent=1))
-    return write_ics(sorted(deals, key=lambda x: x.start), user_dir(user) / "calendeal.ics")
 
 
 def ics_path(user: str) -> Path:
-    """A local .ics file of the user's calendar (for the one-time download), rebuilt from the records."""
-    return write_ics(sorted(calendar(user), key=lambda x: x.start), user_dir(user) / "calendeal.ics")
+    """A fresh .ics copy of the user's calendar for the one-time download.
+
+    Written to a new temp folder on every call, never next to the user's data, so the download URL
+    reveals no user folder and can't be guessed for someone else.
+    """
+    folder = Path(tempfile.mkdtemp(prefix="calendeal-ics-"))
+    return write_ics(sorted(calendar(user), key=lambda x: x.start), folder / "calendeal.ics")
 
 
 def add(user: str, deals: list[Deal], limit: int | None = None) -> list[Deal]:
