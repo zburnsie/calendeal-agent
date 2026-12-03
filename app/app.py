@@ -452,28 +452,35 @@ def check_monitoring(session: dict):
                                 "No new matches. Matches only change when new deals come in.")
 
 
-def add_monitor_matches(session: dict, ids: list[str]):
-    if not session:
-        raise gr.Error("Fill out the Start tab first.")
-    selected = set(ids or [])
-    deals = [d for d in session.get("monitor_deals", []) if d.deal_id in selected]
-    p = session["profile"]
-    gate = check_before_add(deals)
+def add_with_note(p: UserProfile, gate, extra: str = "") -> tuple[list[Deal], str]:
+    """Add the deals that passed the link check; the note says what was added and why the rest weren't.
+
+    `extra` goes right after the "Added N" sentence (This week's subscribe hint).
+    """
     on_cal = {d.deal_id for d in store.calendar(p.name)}
     removed = store.dismissed(p.name)
     already = [d for d in gate.allowed if d.deal_id in on_cal]
     earlier = [d for d in gate.allowed if d.deal_id in removed and d.deal_id not in on_cal]
     added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
     full = len(gate.allowed) - len(already) - len(earlier) - len(added)
-    view, choices, goals = monitoring_view(session)
-    note = f"Added {len(added)} deal(s) to your calendar."
+    note = f"Added {len(added)} deal(s) to your calendar." + extra
     if already:
         note += f" {len(already)} {'was' if len(already) == 1 else 'were'} already on your calendar."
     if earlier:
         note += f" {len(earlier)} not added because you removed {'it' if len(earlier) == 1 else 'them'} before."
     if full:
         note += f" {full} not added: your calendar is full (limit {p.max_deals_per_week}). Remove some to make room."
-    note += blocked_note(gate.blocked)
+    return added, note + blocked_note(gate.blocked)
+
+
+def add_monitor_matches(session: dict, ids: list[str]):
+    if not session:
+        raise gr.Error("Fill out the Start tab first.")
+    selected = set(ids or [])
+    deals = [d for d in session.get("monitor_deals", []) if d.deal_id in selected]
+    gate = check_before_add(deals)
+    _, note = add_with_note(session["profile"], gate)
+    view, choices, goals = monitoring_view(session)
     return view, choices, goals, note, *calendar_view(session)
 
 
@@ -559,11 +566,11 @@ def add_selected(session: dict, ids: list[str]):
     p = session["profile"]
     chosen = [d for d in session["picks"] if d.deal_id in set(ids or [])]
     gate = check_before_add(chosen)  # VirusTotal right before anything goes on the calendar
-    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week)
+    _, note = add_with_note(p, gate, extra=(
+        " If you've subscribed (top of this page), they'll show up on your phone on their own: "
+        "Apple checks about hourly, Google can take a few hours."))
+    note = "✅ " + note
     picks_html, choices, add_btn, _ = week_view(session)  # same picks, no new search, so it's instant
-    note = (f"✅ Added {len(added)} deal(s) to your CalenDeal calendar. If you've subscribed (top of this page), "
-            "they'll show up on your phone on their own: Apple checks about hourly, Google can take a few hours."
-            + blocked_note(gate.blocked))
     return (picks_html, choices, add_btn, note, *calendar_view(session))
 
 
@@ -731,6 +738,7 @@ def build() -> gr.Blocks:
                 goals_html = gr.HTML('<div class="empty">Fill out <b>Start</b> first.</div>')
                 monitor_matches = gr.CheckboxGroup(label="Add matching deals to my calendar", visible=True, elem_id="monitor-matches")
                 monitor_add = gr.Button("Add selected matches", variant="primary")
+                monitor_add_note = gr.Markdown(elem_id="monitor-add-note")  # right under the button, so phones see it
                 with gr.Row():
                     active_goals = gr.Dropdown(label="Stop a goal", choices=[])
                     goal_stop = gr.Button("Stop monitoring")
@@ -769,7 +777,7 @@ def build() -> gr.Blocks:
         goal_refresh.click(check_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
         monitor_tab.select(refresh_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
         monitor_add.click(add_monitor_matches, [session, monitor_matches],
-                          [goals_html, monitor_matches, active_goals, goal_note,
+                          [goals_html, monitor_matches, active_goals, monitor_add_note,
                            cal_html, remove_choices, ics_file, subscribe_html])
         goal_stop.click(stop_goal_ui, [session, active_goals], [goals_html, monitor_matches, active_goals, goal_note])
         msg.submit(chat, [session, msg, bot], [bot, msg, pending_html, approve_row])

@@ -18,10 +18,16 @@ def test_sign_up_add_and_remove(page_on):
     expect(page.get_by_text("Nothing on your CalenDeal calendar yet.")).to_be_visible(timeout=30_000)
 
 
+def open_monitoring(page) -> None:
+    """Open the tab and wait for its first draw, so typing isn't lost to the tab rendering."""
+    page.get_by_role("tab", name="Monitoring").click()
+    expect(page.get_by_text("No deal goals yet")).to_be_visible(timeout=30_000)
+
+
 def test_monitoring_goal_round_trip(page_on):
     name, page = page_on
     sign_up(page, f"E2E Monitor {name}")
-    page.get_by_role("tab", name="Monitoring").click()
+    open_monitoring(page)
     page.get_by_label("What should I watch for?").fill("pizza")
     page.get_by_role("button", name="Save deal goal").click()
     expect(page.locator("section.goal h3", has_text="pizza")).to_be_visible(timeout=30_000)
@@ -36,3 +42,20 @@ def test_layout_fits_the_screen(page_on):
     sign_up(page, f"E2E Layout {name}")
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 1, f"page scrolls sideways by {overflow}px on {name}"
+
+
+def test_monitor_add_note_shows_next_to_the_button(page_on):
+    name, page = page_on
+    sign_up(page, f"E2E Monitor Add {name}")
+    open_monitoring(page)
+    page.get_by_label("What should I watch for?").fill("laptop")  # the committed snapshot has laptop deals (and no pizza)
+    page.get_by_role("button", name="Save deal goal").click()
+    box = page.locator("#monitor-matches").get_by_role("checkbox").first
+    expect(box).to_be_visible(timeout=30_000)
+    box.check()
+    page.get_by_role("button", name="Add selected matches").click()
+    note = page.locator("#monitor-add-note")
+    expect(note).to_contain_text("Added 1 deal(s)", timeout=30_000)
+    rect = note.bounding_box()
+    inner = page.evaluate("window.innerHeight")
+    assert rect and rect["y"] >= 0 and rect["y"] + rect["height"] <= inner, f"note off-screen on {name}: {rect}"

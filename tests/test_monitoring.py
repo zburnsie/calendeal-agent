@@ -315,3 +315,13 @@ def test_expired_goal_shows_expired_after_a_check(app, monkeypatch):
     view, _, goals = app.monitoring_view({"profile": p})
     assert "Expired ·" in view and "Stopped" not in view
     assert goals["choices"] == []
+
+
+def test_add_selected_on_this_week_uses_the_same_counts(app):
+    p = UserProfile(name="A", max_deals_per_week=8, hitl_mode="approve")
+    store.save_profile(p)
+    six = laptops(6)
+    store.add("A", laptops(4, start=100) + six[:1])
+    note = app.add_selected({"profile": p, "picks": six}, [d.deal_id for d in six])[3]
+    assert "Added 3 deal(s)" in note and "1 was already on your calendar" in note
+    assert "2 not added: your calendar is full (limit 8)" in note and "subscribed" in note
