@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pytest
 
+from .helpers import wait_for_app_css
 from .server import PUBLIC_URL, TODAY, start  # noqa: F401  (re-exported for tests)
 
 # Real devices from Playwright's registry. Phones emulate touch (pointer: coarse), which is what
@@ -41,5 +42,6 @@ def page_on(browser, device, app_url):
     page = context.new_page()
     page.goto(app_url)
     page.get_by_role("tab", name="Start").wait_for()
+    wait_for_app_css(page)
     yield name, page
     context.close()

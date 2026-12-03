@@ -15,7 +15,6 @@ Set CALENDEAL_TODAY=2026-11-22 to demo an old snapshot as if it were that day.
 from __future__ import annotations
 
 import html
-import json
 import os
 import re
 import sys
@@ -42,6 +41,9 @@ CATEGORY_LABELS = {
 }
 LABEL_TO_CAT = {v: k for k, v in CATEGORY_LABELS.items()}
 DEMO_PROFILES = {p.stem: p for p in sorted((ROOT / "profiles").glob("*.json"))}
+# The Start dropdown offers only these demo profiles, never students' saved profiles (QA onboarding-picks-7).
+# "example" is the CLI's default profile, not a useful demo.
+START_DEMOS = {stem: f"Demo: {stem.replace('_', ' ').capitalize()}" for stem in DEMO_PROFILES if stem != "example"}
 
 # ---------- look & feel (styling only) ----------
 # Bold & playful: cream paper, ink outlines with a chunky offset shadow, electric blue for actions,
@@ -109,7 +111,7 @@ footer {display: none !important;}
 
 /* tabs: chunky segmented bar */
 .tab-container {gap: 5px; border: none !important; padding: 4px 4px 10px 2px; overflow: visible !important;
-                flex-wrap: wrap !important; height: auto !important;}  /* 5 tabs: wrap on phones instead of widening the page */
+                flex-wrap: wrap !important; height: auto !important;}  /* fallback: wrap rather than widen the page (phones stay on one row, see the 480px block) */
 .tab-wrapper, .tab-container {overflow: visible !important;}
 .tab-container::after {display: none !important;}
 button[role="tab"] {border: 2px solid var(--ink) !important; border-radius: 999px !important; padding: 7px 11px !important;
@@ -149,9 +151,13 @@ button.lg {font-family: var(--display); font-size: 17px !important;}
              border: 2px dashed var(--ink); border-radius: 8px; padding: 2px 8px;}
 .deal .tag {font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--paper);
             border: 1px solid rgba(23,24,43,.25);}
-.deal .go {margin-left: auto; font-weight: 800; font-size: 14px; color: #fff !important; background: var(--blue);
-           border: 2px solid var(--ink); border-radius: 999px; padding: 4px 12px; text-decoration: none !important;
-           box-shadow: 2px 2px 0 var(--ink);}
+/* per-deal buttons: 44px tall, "+ Google Calendar" is its own secondary button (QA layout-a11y-3) */
+.deal .go, .deal .gcal {display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;
+                        padding: 0 16px; text-decoration: none !important; border: 2px solid var(--ink); border-radius: 999px;
+                        font-weight: 800; font-size: 14px; box-shadow: 2px 2px 0 var(--ink);}
+.deal .go {margin-left: auto; color: #fff !important; background: var(--blue);}
+.deal .gcal {margin-left: 0; background: #fff; color: var(--ink) !important;}
+.deal .foot {row-gap: 8px;}
 .deal .warn {display: block; margin-top: 8px; font-size: 12px; opacity: .6;}
 .empty {text-align: center; padding: 28px 18px; border: 2px dashed var(--ink); border-radius: 18px; opacity: .75;}
 
@@ -167,7 +173,7 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub.step .stepno {position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%;
   background: var(--sun); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center;
   font-family: var(--display); font-weight: 800;}
-.sub.step .subrow {display: flex; gap: 8px;}
+.sub.step .subrow {display: flex; gap: 8px; align-items: flex-start;}  /* each button keeps its own 44px height */
 .sub.step .subrow .subbtn {flex: 1; margin: 8px 0 4px;}
 
 /* calendar subscribe box */
@@ -175,20 +181,38 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
       padding: 14px 16px; margin: 10px 2px;}
 .sub .subbtn {display: block; text-align: center; padding: 10px; margin: 8px 0; border-radius: 999px; border: 2px solid var(--ink);
               background: var(--blue); color: #fff !important; text-decoration: none; font-weight: 800; box-shadow: 2px 2px 0 var(--ink);}
+.sub .subbtn {display: flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;
+              padding-top: 4px; padding-bottom: 4px;}  /* 44px tap target (QA layout-a11y-3); one line = exactly 44px */
+.sub .subbtn.apple {flex-direction: column; gap: 0; padding-top: 2px; padding-bottom: 2px; line-height: 1.1;
+                    white-space: nowrap;}  /* label + small "iPhone · Mac" line, still one 44px button (QA calendar-linking-3) */
+.sub .subbtn.apple small {font-size: 11px; line-height: 1; font-weight: 600; color: #fff !important; opacity: 1; margin-top: 2px;}
 .sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
 .sub .subbtn.alt {background: #fff; color: var(--ink) !important;}
 .sub button.subbtn {width: 100%; font: inherit; font-weight: 800; cursor: pointer;}
-.sub .gphone {border-top: 2px dashed var(--ink); margin-top: 12px; padding-top: 8px;}
-.sub .gphone ol {margin: 6px 0 0 18px; padding: 0; font-size: .9em;}
+.sub .gsteps {margin: 8px 0 0 20px; padding: 0; font-size: .95em;}
+.sub .gsteps li {margin: 0 0 10px; padding-left: 2px;}
+.sub .gsteps li::marker {font-family: var(--display); font-weight: 800;}
+.sub .gsteps .subbtn {margin: 8px 0 0 -20px; width: calc(100% + 20px);}  /* buttons span the full card width, not the list indent */
+.sub details.gdet {margin: 8px 0 4px;}
+.sub details.gdet > summary {list-style: none; margin: 0; cursor: pointer; display: flex; align-items: center;
+                             justify-content: center; gap: 8px; min-height: 44px; white-space: nowrap;}
+.sub details.gdet > summary::-webkit-details-marker {display: none;}
+.sub details.gdet > summary::after {content: "▾";}
+.sub details.gdet[open] > summary::after {content: "▴";}
+.sub details.gdet .gbody {padding-top: 6px;}
+.sub .copyfail {margin: 8px 0 0;}
+.sub .copyfail[hidden] {display: none;}
+.sub .copyfail p {margin: 0 0 6px; font-size: .9em; color: var(--coral); font-weight: 600;}
+.sub .linkbox {width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; font: 600 13px var(--font-mono, monospace);
+               border: 2px solid var(--ink); border-radius: 12px; background: var(--sun); color: var(--ink);}
 /* Google Calendar can't subscribe from a phone, so phones get a different Google block */
 .phone-only {display: none;}
 @media (hover: none) and (pointer: coarse) {
   .phone-only {display: block;}
   .desktop-only {display: none !important;}
 }
-.deal .gcal {font-size: .85em; font-weight: 700; margin-left: 8px;}
 
 /* chat */
 .bubble-wrap {margin-top: 40px !important; height: calc(100% - 40px) !important;}  /* keep the first bubble clear of the chat's title */
@@ -202,12 +226,22 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
                font-weight: 600; box-shadow: 2px 2px 0 var(--ink);}
 .gallery-item:hover {background: var(--sun) !important;}
 
-@media (max-width: 480px) {  /* all 5 tabs fit on a phone instead of hiding behind Gradio's "⋯" menu */
-  .tab-container {gap: 3px !important;}
-  button[role="tab"], .tab-container button {padding: 6px 8px !important; font-size: 13px !important;}
+/* Phones get 12px page padding instead of Gradio's 32px so all 5 tabs fit on one row (QA layout-a11y-2).
+   Not inside the @media block: Gradio prefixes rules in @media with ".gradio-container ... .contain", which can't
+   reach .main (it sits above .contain). clamp() does the same switch: 12px up to 480px wide, 32px above. */
+.gradio-container .main.fillable {padding-left: clamp(12px, calc((100vw - 480px) * 100), 32px) !important;
+                                  padding-right: clamp(12px, calc((100vw - 480px) * 100), 32px) !important;}
+@media (max-width: 480px) {  /* phones: all 5 tabs on one row (no "⋯" menu, no wrapping), 44px tall; status line clear of them */
+  .block.status {margin: 0 0 10px !important; padding: 0 2px !important; opacity: .75;}
+  .block.status p {font-size: 12px !important; line-height: 1.3 !important;}
+  .tab-container {flex-wrap: nowrap !important; gap: 4px !important; padding: 4px 2px 10px 2px !important;}
+  button[role="tab"], .tab-container button {flex: 0 0 auto !important; min-height: 44px !important; padding: 0 8px !important;
+    font-size: 13px !important; line-height: 1.1 !important; white-space: nowrap !important;}
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) {min-height: 44px !important; box-sizing: border-box;}
 }
-@media (max-width: 380px) {  /* iPhone SE / mini */
-  button[role="tab"], .tab-container button {padding: 5px 6px !important; font-size: 12px !important;}
+@media (max-width: 380px) {  /* iPhone SE / mini, 360px Androids */
+  .tab-container {gap: 3px !important;}
+  button[role="tab"], .tab-container button {padding: 0 6px !important; font-size: 12.5px !important;}
 }
 """
 
@@ -309,7 +343,7 @@ def cards(deals: list[Deal], empty: str, google: bool = False) -> str:
 
 
 def choice_label(d: Deal) -> str:
-    return f"{d.title} @ {d.store} ({d.start:%b %d})"
+    return f"{d.title} @ {d.store} ({_ends(d)[0]})"   # same "Ends ..." text as the card (QA onboarding-picks-4)
 
 
 def about_md(p: UserProfile) -> str:
@@ -363,14 +397,17 @@ def profile_to_form(p: UserProfile):
     )
 
 
+def profile_choices() -> list[tuple[str, str]]:
+    """(label, value) for the Start dropdown: demo profiles only. Listing saved users would show every
+    student's name and let anyone load their profile (QA onboarding-picks-7)."""
+    return [(label, stem) for stem, label in START_DEMOS.items()]
+
+
 def load_existing(choice: str):
-    if not choice:
+    """Fill the form from a demo profile. Anything else (e.g. a saved student's slug) is ignored."""
+    if choice not in START_DEMOS:
         return [gr.update()] * FORM_SIZE
-    if choice in DEMO_PROFILES:
-        p = UserProfile.load(DEMO_PROFILES[choice])
-    else:
-        p = store.load_profile(choice)
-    return profile_to_form(p) if p else [gr.update()] * FORM_SIZE
+    return profile_to_form(UserProfile.load(DEMO_PROFILES[choice]))
 
 
 # ---------- core actions ----------
@@ -515,7 +552,7 @@ def week_view(session: dict):
         opts = [(choice_label(d), d.deal_id) for d in picks if d.deal_id not in on_cal]
         choices = gr.update(choices=opts, value=[v for _, v in opts], visible=bool(opts))
         add_btn = gr.update(visible=bool(opts))
-        added_note = "Tap to un-select anything you don't want, then add." if opts else ""
+        added_note = ""  # the hint is the checklist's info text; the note is only for "✅ Added ..." results
     return cards(picks, "No deals matched yet. Try more categories or interests."), choices, add_btn, added_note
 
 
@@ -547,6 +584,9 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
         hitl_mode="approve" if mode == "Ask me first" else "auto", max_deals_per_week=int(limit),
         sms_reminders=sms_on, phone=phone, remind_when=kinds,
     )
+    if not p.text().strip():
+        # Nothing to match on: every deal scores 0 and none show up (QA onboarding-picks-6). Nothing is saved.
+        raise gr.Error('Tell us at least one thing: tap what you spend on, or fill in "Anything specific?" or "Favorite stores".')
     store.save_profile(p)
     session = build_session(p)
     session["base_url"] = feed.public_base(dict(request.headers) if request is not None else None)
@@ -576,6 +616,46 @@ def add_selected(session: dict, ids: list[str]):
     return (picks_html, choices, add_btn, note, *calendar_view(session))
 
 
+def _copy_btn(lk: dict) -> str:
+    """Copy-link button. If copying fails (no clipboard in in-app browsers or on http, or permission denied),
+    the link appears in a selectable box right under it (QA calendar-linking-1). The box must stay the
+    button's next sibling."""
+    e = html.escape
+    return (
+        '<button type="button" class="subbtn alt" data-url="' + e(lk["url"]) + '" onclick="'
+        "var b=this,f=b.nextElementSibling,t=b.textContent,"
+        "ok=function(){f.hidden=true;b.textContent='✅ Link copied'},"
+        "no=function(){f.hidden=false;var i=f.querySelector('input');i.focus();i.select();b.textContent=t};"
+        "try{navigator.clipboard.writeText(b.dataset.url).then(ok,no)}catch(x){no()}"
+        '">📋 Copy my calendar link</button>'
+        '<div class="copyfail" hidden role="alert">'
+        "<p><b>Couldn't copy automatically.</b> Tap the link below, choose <b>Select all</b>, then <b>Copy</b>.</p>"
+        f'<input class="linkbox" readonly aria-label="Your calendar link" value="{e(lk["url"])}" onfocus="this.select()">'
+        "</div>")
+
+
+def google_phone_block(lk: dict, open_: bool) -> str:
+    """Google Calendar on a phone (D25): Google's phone app can't subscribe, so send yourself the link and finish
+    on a computer. Steps in the order you do them (QA calendar-linking-2). open_ is True on the Calendar tab."""
+    e = html.escape
+    email_btn = f'<a class="subbtn alt" href="{e(lk["email"])}">✉️ Email the link to myself</a>'
+    return (
+        f'<details class="gdet phone-only"{" open" if open_ else ""}>'
+        '<summary class="subbtn alt">Google Calendar</summary>'
+        '<div class="gbody">'
+        '<p class="meta">Google\'s phone app can\'t add a calendar from a link, so you finish on a computer '
+        "(about a minute). After that, deals show up in the Google Calendar app by themselves.</p>"
+        '<ol class="gsteps">'
+        "<li><b>Send yourself the link.</b>"
+        f"{email_btn}{_copy_btn(lk)}</li>"
+        "<li>On a computer, open <b>Google Calendar</b>, then <b>Settings</b> &rarr; <b>Add calendar</b> &rarr; <b>From URL</b>.</li>"
+        "<li>Paste the link and click <b>Add calendar</b>.</li>"
+        "</ol>"
+        '<p class="meta">In a hurry? Every deal on the <b>Calendar</b> tab has a <b>+ Google Calendar</b> '
+        "button that adds just that deal from your phone (it won't update later).</p>"
+        "</div></details>")
+
+
 def subscribe_box(session: dict, compact: bool = False) -> str:
     """One-tap subscribe links (calendeal/feed.py). Subscribing once keeps the calendar up to date.
 
@@ -585,27 +665,16 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         return "" if compact else '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
     e = html.escape
     lk = feed.links(session["profile"].name, session.get("base_url") or feed.public_base())
-    url_js = json.dumps(lk["url"]).replace('"', "&quot;")
-    copy_btn = (f'<button type="button" class="subbtn alt" onclick="navigator.clipboard&&navigator.clipboard'
-                f'.writeText({url_js}).then(()=>{{this.textContent=\'✅ Link copied\'}})">📋 Copy my calendar link</button>')
-    email_btn = f'<a class="subbtn alt" href="{e(lk["email"])}">✉️ Email the link to myself</a>'
-    google_phone = (
-        '<div class="gphone phone-only"><b>Use Google Calendar?</b>'
-        '<p class="meta">Google\'s phone app can\'t add a calendar from a link, so this part takes one '
-        "minute on a computer. After that, deals show up in the Google Calendar app on your phone by themselves.</p>"
-        f"{email_btn}{copy_btn}"
-        f'<ol><li>On a computer, open <code>{e(lk["google_add_by_url"])}</code></li>'
-        "<li>Paste your link and click <b>Add calendar</b>.</li></ol>"
-        '<p class="meta">In a hurry? Each deal in the <b>Calendar</b> tab has a <b>+ Google Calendar</b> '
-        "button that adds just that deal from your phone (it won't update later).</p></div>")
     if compact:
+        # Apple stays one tap; the Google phone steps fold into a button-sized toggle (QA onboarding-picks-5)
         google = (f'<a class="subbtn desktop-only" href="{e(lk["google"])}" target="_blank" rel="noopener">Google Calendar</a>'
                   if lk["public"] else "")
         return ('<div class="sub step"><span class="stepno">1</span><b>Connect your calendar first</b>'
-                '<p class="meta">One time. Every deal you add below then shows up there by itself.</p>'
-                f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">Apple Calendar</a>{google}</div>'
-                f'{google_phone if lk["public"] else ""}'
+                '<p class="meta">One time, then every deal you add lands on your calendar by itself. Google Calendar has one extra step.</p>'
+                f'<div class="subrow"><a class="subbtn apple" href="{e(lk["apple"])}">🍎 Apple Calendar<small>iPhone · Mac</small></a>{google}</div>'
+                f'{google_phone_block(lk, False) if lk["public"] else ""}'
                 '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
+    google_phone = google_phone_block(lk, True)
     local_note = "" if lk["public"] else (
         '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
         "computer can subscribe now; Google Calendar needs the app online (e.g. Render) first.</p>")
@@ -621,7 +690,7 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         '<div class="sub"><b>Get these deals on your phone\'s calendar</b>'
         '<p class="meta">Subscribe once. After that, whatever you or the agent add or remove shows up on its own '
         "(Apple checks about hourly; Google can take a few hours).</p>"
-        f'<a class="subbtn" href="{e(lk["apple"])}">Subscribe in Apple Calendar</a>'
+        f'<a class="subbtn apple" href="{e(lk["apple"])}">🍎 Subscribe in Apple Calendar<small>iPhone · Mac</small></a>'
         f"{google_desktop}"
         f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
         '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
@@ -694,7 +763,7 @@ def build() -> gr.Blocks:
 
         with gr.Tabs() as tabs:
             with gr.Tab("Start", id="start"):
-                existing = gr.Dropdown(choices=list(DEMO_PROFILES) + store.list_users(), label="Load a demo or saved profile",
+                existing = gr.Dropdown(choices=profile_choices(), label="Load a demo profile",
                                        value=None, allow_custom_value=False)
                 name = gr.Textbox(label="Your name", placeholder="Emma")
                 cats = gr.CheckboxGroup(choices=list(CATEGORY_LABELS.values()), label="What do you spend on? Tap all that apply")
@@ -724,8 +793,9 @@ def build() -> gr.Blocks:
                 week_sub = gr.HTML()
                 about = gr.Markdown("Fill out **Start** first.")
                 picks_html = gr.HTML(elem_id="picks")
-                pick_choices = gr.CheckboxGroup(label="Add to my calendar", visible=False, elem_id="pick-choices")
-                add_btn = gr.Button("Add selected to my calendar", variant="primary", visible=False)
+                pick_choices = gr.CheckboxGroup(label="Ready to add to my calendar", info="All checked. Tap to un-select any you don't want.",
+                                                visible=False, elem_id="pick-choices")
+                add_btn = gr.Button("Add checked deals to my calendar", variant="primary", visible=False)
                 week_note = gr.Markdown()
                 refresh = gr.Button("Refresh picks")
 
@@ -767,20 +837,25 @@ def build() -> gr.Blocks:
         form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit,
                 sms_on, phone, when]
         existing.change(load_existing, existing, form)
-        go.click(busy("Finding your deals…"), None, go, queue=False).then(
+        # The button resets on success and on failure (a gr.Error like "Add your name first." stops
+        # a plain .then chain, which left it stuck on "Finding your deals…": QA onboarding-picks-1).
+        saved = go.click(busy("Finding your deals…"), None, go, queue=False).then(
             save_and_find, form,
             [session, about, picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html,
-             bot, approve_row, tabs]).then(
-            lambda s: subscribe_box(s, compact=True), session, week_sub).then(
+             bot, approve_row, tabs])
+        saved.failure(idle("Save & find my deals"), None, go, queue=False)
+        saved.success(lambda s: subscribe_box(s, compact=True), session, week_sub).then(
             idle("Save & find my deals"), None, go)
-        add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
+        added = add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
             add_selected, [session, pick_choices],
-            [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html]).then(
-            idle("Add selected to my calendar"), None, add_btn)
-        refresh.click(busy("Refreshing picks…"), None, refresh, queue=False).then(
+            [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html])
+        added.failure(idle("Add checked deals to my calendar"), None, add_btn, queue=False)
+        added.success(idle("Add checked deals to my calendar"), None, add_btn)
+        refreshed = refresh.click(busy("Refreshing picks…"), None, refresh, queue=False).then(
             lambda s: find_deals(s) if s else (gr.update(),) * 4, session,
-            [picks_html, pick_choices, add_btn, week_note]).then(
-            idle("Refresh picks"), None, refresh)
+            [picks_html, pick_choices, add_btn, week_note])
+        refreshed.failure(idle("Refresh picks"), None, refresh, queue=False)
+        refreshed.success(idle("Refresh picks"), None, refresh)
         remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
         goal_create.click(create_goal_ui, [session, goal_query, goal_days],
                           [goal_query, goals_html, monitor_matches, active_goals, goal_note])
