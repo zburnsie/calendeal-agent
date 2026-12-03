@@ -731,11 +731,14 @@ def build() -> gr.Blocks:
         form = [name, cats, interests, stores_in, brands, avoid, notes, location, radius, online, mode, limit,
                 sms_on, phone, when]
         existing.change(load_existing, existing, form)
-        go.click(busy("Finding your deals…"), None, go, queue=False).then(
+        # The button resets on success and on failure (a gr.Error like "Add your name first." stops
+        # a plain .then chain, which left it stuck on "Finding your deals…": QA onboarding-picks-1).
+        saved = go.click(busy("Finding your deals…"), None, go, queue=False).then(
             save_and_find, form,
             [session, about, picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html,
-             bot, approve_row, tabs]).then(
-            lambda s: subscribe_box(s, compact=True), session, week_sub).then(
+             bot, approve_row, tabs])
+        saved.failure(idle("Save & find my deals"), None, go, queue=False)
+        saved.success(lambda s: subscribe_box(s, compact=True), session, week_sub).then(
             idle("Save & find my deals"), None, go)
         add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
             add_selected, [session, pick_choices],
