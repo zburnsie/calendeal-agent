@@ -16,3 +16,10 @@ def _private_link_cache(tmp_path, monkeypatch):
     from calendeal import middleware
 
     monkeypatch.setattr(middleware, "CACHE", tmp_path / "link_cache.json")
+
+
+# The browser tests (tests/e2e) need the dev extras. Without them, plain `pytest` still runs everything else.
+try:
+    import pytest_playwright  # noqa: F401
+except ImportError:
+    collect_ignore = ["e2e"]

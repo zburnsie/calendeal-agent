@@ -32,7 +32,7 @@ from calendeal.ics import write_ics
 from calendeal.models import Deal, UserProfile
 
 ROOT = Path(__file__).resolve().parents[1]
-USERS = ROOT / "data" / "users"
+USERS = Path(os.getenv("CALENDEAL_USERS_DIR") or ROOT / "data" / "users")  # tests point this at a temp dir
 TABLE = "calendeal_user_data"
 
 
