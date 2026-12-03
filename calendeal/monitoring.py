@@ -150,7 +150,11 @@ def _agent_target_search(
 def _query_terms(query: str) -> set[str]:
     stop = {"a", "an", "the", "me", "my", "i", "to", "for", "on", "in", "at", "of", "and",
             "or", "deal", "deals", "find", "watch", "monitor", "let", "know", "if", "comes",
-            "through", "next", "week", "month", "related", "buy", "want", "looking"}
+            "through", "next", "week", "month", "related", "buy", "want", "looking",
+            # deal-generic words: every deal is a sale, so they say nothing about what to watch for
+            "sale", "sales", "cheap", "cheaper", "discount", "discounts", "discounted", "coupon",
+            "coupons", "offer", "offers", "promo", "price", "prices", "off", "near", "nearby", "local",
+            "best", "good", "any", "some", "new", "bargain", "save", "savings"}
     words = {w.strip(".,!?()[]{}'\"-").lower() for w in query.split()}
     return {w for w in words if len(w) > 1 and w not in stop}
 

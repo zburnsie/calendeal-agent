@@ -276,3 +276,16 @@ def test_matches_already_on_the_calendar_are_marked(app, app_session):
     labels = dict((v, k) for k, v in choices["choices"])
     assert labels[first.deal_id].endswith("(on your calendar)")
     assert sum(lbl.endswith("(on your calendar)") for lbl in labels.values()) == 1
+
+
+# ---------- monitoring-5 review: deal-generic words don't have to be in the deal ----------
+
+@pytest.mark.parametrize("query", ["laptop sale", "cheap laptop", "laptop near me", "discount laptop"])
+def test_generic_deal_words_are_ignored(query):
+    target = deal("Laptop model 1 20% off")
+    assert monitoring._qualify_goal_matches(query, [target], use_llm=False) == [target]
+
+
+def test_goal_of_only_generic_words_is_rejected():
+    with pytest.raises(ValueError):
+        monitoring.create("A", "cheap deals on sale", 7, TODAY)
