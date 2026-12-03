@@ -14,6 +14,8 @@ Argument (optional): what changed, e.g. a PR number or "the monitoring tab". Wit
 
 Work on a branch: `git checkout -b <name>/qa-<yyyy-mm-dd>` from the branch under test (never on `main`).
 
+Working files for the whole cycle (findings, triage, design specs, screenshots) go in `qa-results/` (git-ignored). Never put them in `test-results/`: pytest-playwright empties that folder on every run.
+
 ## 1. Test (qa-tester agents, in parallel)
 Pick 3 to 5 focus areas: always the areas the change touched, plus the core flow. Default set:
 1. `calendar-linking`: subscribe links and per-deal adds on iPhone 15, Pixel 7, Desktop (Apple + Google + feed validity).
@@ -25,12 +27,13 @@ Pick 3 to 5 focus areas: always the areas the change touched, plus the core flow
 Launch one `qa-tester` per focus in the same message (Agent tool, `subagent_type: "qa-tester"`), each with its focus, devices, and its **own port** (7871, 7872, ...). Tell each one what changed.
 
 ## 2. Triage (qa-reviewer, mode 1)
-Give the reviewer all findings files (`test-results/qa/*/findings.json`). It returns `test-results/qa/triage.json`. Anything `needs_decision` goes in the report for the team, not into code.
+Give the reviewer all findings files (`qa-results/*/findings.json`). It returns `qa-results/triage.json`. Anything `needs_decision` goes in the report for the team, not into code.
 
 ## 3. Design (ux-designer, only for accepted findings with needs_design)
-One designer agent can take several findings. Its specs land in `test-results/qa/design/`.
+One designer agent can take several findings. Its specs land in `qa-results/design/`.
 
 ## 4. Fix (qa-engineer agents)
+Give each engineer its own git worktree (`git worktree add -b <name>/qa-<area> ../<repo>-wt-<area> HEAD`) so parallel engineers never share a working tree; they can use the main checkout's `.venv` by absolute path. Merge each branch into the cycle branch only after the reviewer's PASS, then run both suites on the merged result.
 Group accepted `fix_now` findings so that **no two engineers touch the same file at the same time** (most UI fixes live in `app/app.py`, so usually: one engineer for `app/app.py`, others for `calendeal/*`). Give each engineer: finding ids, the full findings, the reviewer's `acceptance`, the designer spec if any, and the branch. Engineers commit; they don't push.
 
 ## 5. Re-review (qa-reviewer, mode 2) and loop
@@ -39,7 +42,7 @@ Send the reviewer the finding ids and `git diff <start-commit>...HEAD`. For ever
 Optional last step for big changes: one more `qa-tester` pass on the changed areas to catch regressions from the fixes.
 
 ## 6. Report and ship
-1. Write `docs/qa/<yyyy-mm-dd>-<topic>.md`: what was tested (areas × devices), a table of findings (id, kind, severity, verdict, fixed in commit / left open / needs decision), and the team questions. Keep screenshots out of git (they're in `test-results/`, which is ignored); describe them instead.
+1. Write `docs/qa/<yyyy-mm-dd>-<topic>.md`: what was tested (areas × devices), a table of findings (id, kind, severity, verdict, fixed in commit / left open / needs decision), and the team questions. Keep screenshots out of git (they're in `qa-results/`, which is ignored); describe them instead.
 2. Add the `docs/HANDOFF.md` entry (CLAUDE.md template) pointing to the report.
 3. Push the branch and open a PR whose body links the report and lists the needs-decision questions. Remind the teammate to post in the group chat.
 

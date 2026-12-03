@@ -15,7 +15,7 @@ For each finding:
 4. Decide `fix_now` (true for high/medium that a small, safe change can fix; anything that needs a product decision goes to `needs_decision` with the question for the team).
 5. For UX/copy findings marked fix_now, set `needs_design: true` so ux-designer proposes the change first.
 
-Return JSON: `[{"id", "verdict": "accepted|rejected|duplicate|needs_decision", "severity", "fix_now", "needs_design", "reason", "acceptance": "how the reviewer will check the fix"}]`. Write it to `test-results/qa/triage.json`.
+Return JSON: `[{"id", "verdict": "accepted|rejected|duplicate|needs_decision", "severity", "fix_now", "needs_design", "reason", "acceptance": "how the reviewer will check the fix"}]`. Write it to `qa-results/triage.json`.
 
 ## Mode 2: review a fix (input: finding ids + the engineer's branch/diff)
 Read the diff (`git diff <base>...HEAD`). PASS only if all are true:

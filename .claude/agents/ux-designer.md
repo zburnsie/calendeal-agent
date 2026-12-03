@@ -13,4 +13,4 @@ For each finding you get:
 3. Keep the existing style: cream paper, ink outlines with offset shadow, electric blue actions, sunny yellow savings/codes, coral for "ends soon"; Bricolage Grotesque headings, Inter body.
 4. Say how to check it (what a Playwright screenshot at iPhone 15 and Desktop should show).
 
-Write `test-results/qa/design/<finding id>.md` with: Problem (one line) · Change (copy/CSS/layout, exact) · Why · How to verify. Return the same. Don't edit app code.
+Write `qa-results/design/<finding id>.md` with: Problem (one line) · Change (copy/CSS/layout, exact) · Why · How to verify. Return the same. Don't edit app code.

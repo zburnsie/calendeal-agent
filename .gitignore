@@ -23,4 +23,5 @@ data/models/
 
 # test artifacts
 test-results/
+qa-results/
 playwright-report/
