@@ -14,6 +14,12 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/chroma-lock`
+**Did:** Fixed a crash in chat: when the agent's first action was two search tools at once, both threads opened the Chroma deal index at the same moment and Chroma raised `KeyError: '.../data/chroma'`. `vectorstore.collection()` is now locked so it opens once. Found while re-running LangSmith traces. Also re-ran `scripts/guardrail_check.py` on main with Spencer's deal-monitoring tools: 10/10 passed, all scored in LangSmith. 130 tests.
+**Left / next:** Nothing for this fix.
+**Broken or unsure:** `guardrail_check.py` prints a LangSmith deprecation warning for feedback without a session id; scores still save.
+**Files touched:** `calendeal/vectorstore.py`, `tests/test_vectorstore.py`, `docs/HANDOFF.md`.
+
 ## 2026-12-02 — Spencer (+ Codex) — branch `spencer/deal-monitoring-relevance`
 
 **Did:** Tightened noisy goal matches. Retrieval now considers at most 12 candidates; a goal-specific relevance pass keeps at most 3 direct matches per check and 8 currently active matches per goal. Existing legacy results are hidden until re-screened; the scheduled agent requalifies them and keeps only the best direct fits. With no LLM, matching falls back to strict goal-term overlap. The Monitoring tab now hides unqualified and expired results.

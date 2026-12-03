@@ -80,3 +80,27 @@ def test_matcher_embed_path_uses_the_index():
     p = UserProfile(name="t", categories=["car"], interests=["oil change"])
     picks = matcher.retrieve(sample.fetch(), p, retriever="embed", today=date(2026, 11, 22))
     assert picks and all(d.category == "car" for d in picks)
+
+
+def test_opening_the_index_from_two_threads_at_once(tmp_path, monkeypatch):
+    # the agent can run two search tools in parallel on its first question; both open the index
+    import threading
+
+    monkeypatch.setenv("CALENDEAL_CHROMA_DIR", str(tmp_path / "chroma"))
+    monkeypatch.setattr(vectorstore, "_default_embedding_function", BagOfWords)
+    vectorstore.reset()
+    start, got, errors = threading.Barrier(6), [], []
+
+    def open_it():
+        start.wait()
+        try:
+            got.append(vectorstore.collection())
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=open_it) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors and len({id(c) for c in got}) == 1
