@@ -57,6 +57,7 @@ def test_compact_subscribe_card():
          "base_url": "https://calendeal.example.com"}
     html = app.subscribe_box(s, compact=True)
     assert "Connect your phone calendar first" in html and "webcal://" in html and "calendar.google.com" in html
+    assert "once on a computer" in html and "once on a computer" in app.subscribe_box(s)  # Google's phone app can't subscribe
 
 
 def test_add_selected_does_not_search_again(monkeypatch):
