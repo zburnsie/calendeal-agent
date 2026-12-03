@@ -1,6 +1,7 @@
 """Starting the monitoring workflow from the app (calendeal/monitor_dispatch.py). GitHub is faked, never called."""
 from __future__ import annotations
 
+import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -53,7 +54,7 @@ def test_allowed_again_after_cooldown(setup):
 def test_cooldown_survives_restart(setup, monkeypatch):
     """The last start is saved in the store, not in memory."""
     md.start(NOW)
-    monkeypatch.setattr(md, "_lock", type(md._lock)())  # a fresh process
+    monkeypatch.setattr(md, "_lock", threading.Lock())  # a fresh process
     assert not md.start(NOW + timedelta(minutes=1))[0]
 
 
