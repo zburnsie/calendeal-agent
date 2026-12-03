@@ -10,61 +10,19 @@ Google buttons render the way they do on the hosted app. Nothing here touches re
 """
 from __future__ import annotations
 
-import os
-import socket
-import subprocess
-import sys
-import time
-import urllib.request
-from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-PUBLIC_URL = "https://calendeal.example.test"
-TODAY = "2026-12-02"
+from .server import PUBLIC_URL, TODAY, start  # noqa: F401  (re-exported for tests)
 
 # Real devices from Playwright's registry. Phones emulate touch (pointer: coarse), which is what
 # the app uses to swap in the phone-only Google Calendar steps.
 PHONES = ["iPhone 15", "Pixel 7"]
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 @pytest.fixture(scope="session")
 def app_url(tmp_path_factory) -> str:
-    port = _free_port()
-    env = {k: v for k, v in os.environ.items()
-           if not k.endswith("_API_KEY") and k not in ("DATABASE_URL", "TWILIO_AUTH_TOKEN")}
-    env.update({
-        # Empty values win over .env (python-dotenv never overrides a set variable).
-        "DEEPSEEK_API_KEY": "", "OPENAI_API_KEY": "", "ANTHROPIC_API_KEY": "", "VIRUSTOTAL_API_KEY": "",
-        "TAVILY_API_KEY": "", "DATABASE_URL": "", "LANGSMITH_TRACING": "false",
-        "CALENDEAL_USERS_DIR": str(tmp_path_factory.mktemp("users")),
-        "CALENDEAL_TODAY": TODAY,
-        "CALENDEAL_PUBLIC_URL": PUBLIC_URL,
-        "CALENDEAL_APP_SOURCES": "sample",
-        "HOST": "127.0.0.1", "PORT": str(port), "PYTHONUNBUFFERED": "1",
-    })
-    log = open(tmp_path_factory.mktemp("log") / "app.log", "w")
-    proc = subprocess.Popen([sys.executable, "-m", "app.app"], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
-    url = f"http://127.0.0.1:{port}"
-    deadline = time.time() + 120
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"app exited early, see {log.name}")
-        try:
-            urllib.request.urlopen(url, timeout=2)
-            break
-        except OSError:
-            time.sleep(0.5)
-    else:
-        proc.kill()
-        raise RuntimeError(f"app did not start in 120s, see {log.name}")
+    users = tmp_path_factory.mktemp("users")
+    proc, url = start(users_dir=str(users), log_path=str(tmp_path_factory.mktemp("log") / "app.log"))
     yield url
     proc.terminate()
     proc.wait(timeout=10)

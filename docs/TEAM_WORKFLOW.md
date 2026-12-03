@@ -9,7 +9,7 @@
 3. **Point your Claude at the docs.** It should read `CLAUDE.md` first. That file tells it to read these docs and the latest handoff.
 4. **Work on one Tier item at a time** (`docs/PRIORITIES.md`).
 5. **Before you stop:**
-   - Run `pytest`.
+   - Run `pytest` and `pytest tests/e2e`. For a major change, run `/qa-cycle` in Claude Code (`docs/QA_LOOP.md`).
    - Add an entry at the top of `docs/HANDOFF.md`: what you/your Claude did, what's left, anything broken, what's next.
    - Update the status column in `docs/PRIORITIES.md`.
    - Commit, push, and open a PR into `main`.
