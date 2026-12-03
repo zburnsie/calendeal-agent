@@ -15,6 +15,22 @@ def _is_phone(name: str) -> bool:
     return name != "Desktop Chrome"
 
 
+def _expect_one_line(button, where):
+    """A subscribe button whose main label didn't wrap: 44px tall (a wrapped label makes it ~63px)."""
+    h = button.bounding_box()["height"]
+    assert 44 <= h <= 46, f"{button} is {h:.0f}px tall on {where}: its label wraps"
+
+
+def _expect_apple_and_google_match(apple, toggle):
+    """QA calendar-linking-3 (+ review): the phone Google toggle reads "Google Calendar", sits right under the
+    Apple button and is the same size."""
+    expect(toggle).to_have_text(re.compile(r"^\s*Google Calendar\s*$"))
+    a, g = apple.bounding_box(), toggle.bounding_box()
+    assert 0 < g["y"] - (a["y"] + a["height"]) < 24, (a, g)
+    assert a["height"] >= 44 and abs(g["height"] - a["height"]) <= 1, (a, g)
+    assert abs(g["width"] - a["width"]) <= 2, (a, g)
+
+
 def _expect_google_phone_steps(block):
     """QA calendar-linking-2: one ordered list. Step 1 sends the link (Email/Copy), step 2 is the computer menu
     path, step 3 pastes. No raw addbyurl URL to read on a phone."""
@@ -41,8 +57,10 @@ def test_subscribe_card_fits_the_device(page_on):
     cid_button = card.get_by_role("link", name="Google Calendar", exact=True)
     phone_steps = card.locator(".gdet")
     expect(card).to_contain_text("Google Calendar has one extra step")
-    apple = card.get_by_role("link", name="🍎 Apple Calendar (iPhone, Mac)")
+    apple = card.get_by_role("link", name="🍎 Apple Calendar iPhone · Mac")
     expect(apple).to_have_attribute("href", re.compile(r"^webcal://"))
+    expect(apple.locator("small")).to_have_text("iPhone · Mac")
+    _expect_one_line(apple, name)
     if _is_phone(name):
         # The cid link is a dead end on phones (Android opens the app, which can't subscribe), so hide it
         expect(cid_button).to_be_hidden()
@@ -53,16 +71,15 @@ def test_subscribe_card_fits_the_device(page_on):
         assert height <= 0.5 * page.evaluate("window.innerHeight"), f"step-1 card is {height:.0f}px tall"
         # QA calendar-linking-3: Android's option is a same-size button right under Apple's
         toggle = phone_steps.locator("summary")
-        expect(toggle).to_have_text(re.compile("Google Calendar \\(Android or iPhone\\)"))
-        a, g = apple.bounding_box(), toggle.bounding_box()
-        # right under Apple's button, full width, at least as tall (on iPhone 15 the label wraps to 2 lines)
-        assert 0 < g["y"] - (a["y"] + a["height"]) < 24 and g["height"] >= a["height"] >= 44, (a, g)
-        assert abs(g["width"] - a["width"]) <= 2, (a, g)
+        _expect_apple_and_google_match(apple, toggle)
         _expect_google_phone_steps(phone_steps)
     else:
         expect(cid_button).to_be_visible()
         expect(cid_button).to_have_attribute("href", re.compile(r"^https://calendar\.google\.com/calendar/r\?cid=https"))
         expect(phone_steps).to_be_hidden()
+        _expect_one_line(cid_button, name)
+        a, g = apple.bounding_box(), cid_button.bounding_box()
+        assert abs(a["height"] - g["height"]) <= 1, (a, g)
     page.screenshot(path=f"test-results/subscribe-{name.replace(' ', '-').lower()}.png", full_page=True)
 
 
@@ -90,8 +107,9 @@ def test_each_calendar_deal_has_a_google_button_that_works_on_phones(page_on):
     assert re.search(r"dates=\d{8}%2F\d{8}", href)
     expect(links.first).to_be_visible()
     calendar_box = page.locator(".sub").filter(has_text="Get these deals").first
-    expect(calendar_box.get_by_role("link", name="🍎 Subscribe in Apple Calendar (iPhone, Mac)")).to_have_attribute(
-        "href", re.compile(r"^webcal://"))
+    calendar_apple = calendar_box.get_by_role("link", name="🍎 Subscribe in Apple Calendar iPhone · Mac")
+    expect(calendar_apple).to_have_attribute("href", re.compile(r"^webcal://"))
+    _expect_one_line(calendar_apple, name)
     if _is_phone(name):
         # The Calendar tab's subscribe box also shows the phone steps with a copy button
         box = page.locator(".sub").filter(has_text="Get these deals").first
@@ -170,5 +188,29 @@ def test_copy_link_shows_the_link_when_copy_fails(browser, device, app_url, why)
             expect(box).to_be_focused()
             assert box.evaluate("i => i.selectionStart === 0 && i.selectionEnd === i.value.length"), where
         page.screenshot(path=f"test-results/copy-{why}-{name.replace(' ', '-').lower()}.png", full_page=True)
+    finally:
+        context.close()
+
+
+def test_subscribe_buttons_fit_at_375px(browser, app_url, playwright):
+    """Review of calendar-linking-3: at 375px the Apple labels stay on one line and the Google toggle
+    matches the Apple button, on This week and on the Calendar tab."""
+    spec = {**playwright.devices["iPhone 15"], "viewport": {"width": 375, "height": 812}}
+    context = browser.new_context(**spec)
+    try:
+        page = context.new_page()
+        page.goto(app_url)
+        page.get_by_role("tab", name="Start").wait_for()
+        wait_for_app_css(page)
+        sign_up(page, "E2E 375 Subscribe")
+        card = page.locator(".sub.step")
+        apple = card.get_by_role("link", name="🍎 Apple Calendar iPhone · Mac")
+        _expect_one_line(apple, "375px This week")
+        _expect_apple_and_google_match(apple, card.locator(".gdet summary"))
+        page.get_by_role("tab", name="Calendar").click()
+        box = page.locator(".sub").filter(has_text="Get these deals").first
+        apple = box.get_by_role("link", name="🍎 Subscribe in Apple Calendar iPhone · Mac")
+        _expect_one_line(apple, "375px Calendar tab")
+        _expect_apple_and_google_match(apple, box.locator(".gdet summary"))
     finally:
         context.close()

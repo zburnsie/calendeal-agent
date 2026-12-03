@@ -173,7 +173,7 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub.step .stepno {position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%;
   background: var(--sun); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center;
   font-family: var(--display); font-weight: 800;}
-.sub.step .subrow {display: flex; gap: 8px;}
+.sub.step .subrow {display: flex; gap: 8px; align-items: flex-start;}  /* each button keeps its own 44px height */
 .sub.step .subrow .subbtn {flex: 1; margin: 8px 0 4px;}
 
 /* calendar subscribe box */
@@ -181,7 +181,11 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
       padding: 14px 16px; margin: 10px 2px;}
 .sub .subbtn {display: block; text-align: center; padding: 10px; margin: 8px 0; border-radius: 999px; border: 2px solid var(--ink);
               background: var(--blue); color: #fff !important; text-decoration: none; font-weight: 800; box-shadow: 2px 2px 0 var(--ink);}
-.sub .subbtn {display: flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;}  /* 44px tap target (QA layout-a11y-3) */
+.sub .subbtn {display: flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;
+              padding-top: 4px; padding-bottom: 4px;}  /* 44px tap target (QA layout-a11y-3); one line = exactly 44px */
+.sub .subbtn.apple {flex-direction: column; gap: 0; padding-top: 2px; padding-bottom: 2px; line-height: 1.1;
+                    white-space: nowrap;}  /* label + small "iPhone · Mac" line, still one 44px button (QA calendar-linking-3) */
+.sub .subbtn.apple small {font-size: 11px; line-height: 1; font-weight: 600; opacity: .85;}
 .sub .subbtn.off {opacity: .45; cursor: not-allowed;}
 .sub code {word-break: break-all; font-size: .8em;}
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
@@ -193,7 +197,7 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub .gsteps .subbtn {margin: 8px 0 0 -20px;}  /* buttons span the full card width, not the list indent */
 .sub details.gdet {margin: 8px 0 4px;}
 .sub details.gdet > summary {list-style: none; margin: 0; cursor: pointer; display: flex; align-items: center;
-                             justify-content: center; gap: 8px; min-height: 44px;}
+                             justify-content: center; gap: 8px; min-height: 44px; white-space: nowrap;}
 .sub details.gdet > summary::-webkit-details-marker {display: none;}
 .sub details.gdet > summary::after {content: "▾";}
 .sub details.gdet[open] > summary::after {content: "▴";}
@@ -604,7 +608,7 @@ def google_phone_block(lk: dict, open_: bool) -> str:
     email_btn = f'<a class="subbtn alt" href="{e(lk["email"])}">✉️ Email the link to myself</a>'
     return (
         f'<details class="gdet phone-only"{" open" if open_ else ""}>'
-        '<summary class="subbtn alt">Google Calendar (Android or iPhone)</summary>'
+        '<summary class="subbtn alt">Google Calendar</summary>'
         '<div class="gbody">'
         '<p class="meta">Google\'s phone app can\'t add a calendar from a link, so you finish on a computer '
         "(about a minute). After that, deals show up in the Google Calendar app by themselves.</p>"
@@ -634,7 +638,7 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
                   if lk["public"] else "")
         return ('<div class="sub step"><span class="stepno">1</span><b>Connect your calendar first</b>'
                 '<p class="meta">One time, then every deal you add lands on your calendar by itself. Google Calendar has one extra step.</p>'
-                f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">🍎 Apple Calendar (iPhone, Mac)</a>{google}</div>'
+                f'<div class="subrow"><a class="subbtn apple" href="{e(lk["apple"])}">🍎 Apple Calendar<small>iPhone · Mac</small></a>{google}</div>'
                 f'{google_phone_block(lk, False) if lk["public"] else ""}'
                 '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
     google_phone = google_phone_block(lk, True)
@@ -653,7 +657,7 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         '<div class="sub"><b>Get these deals on your phone\'s calendar</b>'
         '<p class="meta">Subscribe once. After that, whatever you or the agent add or remove shows up on its own '
         "(Apple checks about hourly; Google can take a few hours).</p>"
-        f'<a class="subbtn" href="{e(lk["apple"])}">🍎 Subscribe in Apple Calendar (iPhone, Mac)</a>'
+        f'<a class="subbtn apple" href="{e(lk["apple"])}">🍎 Subscribe in Apple Calendar<small>iPhone · Mac</small></a>'
         f"{google_desktop}"
         f'<p class="meta">Other apps (Outlook, etc.): add a calendar "from URL" and paste<br><code>{e(lk["url"])}</code></p>'
         '<p class="meta">Keep this link private: anyone who has it can see your deals.</p>'
