@@ -238,3 +238,25 @@ def test_search_only_says_no_good_matches_only_when_nothing_is_found(search_only
 def test_search_only_keeps_exact_hits(search_only):
     reply = search_only.chat("running shoes")["reply"]
     assert "Running shoes 40% off" in reply and "No good matches" not in reply
+
+
+def test_a_removed_deal_comes_back_only_when_the_user_picks_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "USERS", tmp_path / "users")
+    d = sample.fetch()[0]
+    store.add("U2", [d])
+    store.remove("U2", d.deal_id)
+    assert store.add("U2", [d]) == []                          # auto-add / suggestions: stays gone
+    assert [x.deal_id for x in store.add("U2", [d], bring_back=True)] == [d.deal_id]  # they picked it
+    assert d.deal_id not in store.dismissed("U2")              # no longer counts as removed
+
+
+def test_agent_adds_back_a_deal_the_user_asks_for(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "USERS", tmp_path / "users")
+    d = sample.fetch()[0]
+    store.add("Back", [d])
+    store.remove("Back", d.deal_id)
+    model = ScriptedModel(script=[tool_call("add_to_calendar", {"deal_ids": [d.deal_id]}), AIMessage(content="ok")])
+    a = CalenDealAgent(UserProfile(name="Back", hitl_mode="auto"), [d], model=model, today=d.start)
+    a.chat("add that one back")
+    out = next(m.content for m in a.graph.get_state(a.config).values["messages"] if m.type == "tool")
+    assert [x.deal_id for x in store.calendar("Back")] == [d.deal_id] and "removed" in out

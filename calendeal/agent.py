@@ -263,15 +263,21 @@ class CalenDealAgent:
             # and every link is checked with VirusTotal right before it goes on the calendar.
             ended = [d for d in deals if d.is_expired(agent.today)]
             gate = check_before_add([d for d in deals if not d.is_expired(agent.today)])
+            removed = store.dismissed(agent.profile.name)
+            # add_to_calendar only runs when they asked (and approved, in approve mode), so a deal they
+            # removed earlier comes back. Suggestions and auto-add still never bring it back.
             added = store.add(agent.profile.name, gate.allowed, limit=agent.profile.max_deals_per_week,
-                              today=agent.today)
+                              today=agent.today, bring_back=True)
             skipped = len(gate.allowed) - len(added)
             msg = f"Added {len(added)} deal(s) to the CalenDeal calendar."
+            back = [d.title for d in added if d.deal_id in removed]
+            if back:
+                msg += f" They had removed {', '.join(back)} before; it's back because they asked."
             for d in refused:
                 msg += (f" Didn't use the time you gave for {d.title}: the deal runs {scheduling.when_it_runs(d)}"
                         " (picked the first free time that fits instead).")
             if skipped:
-                msg += f" Skipped {skipped} (already on it, dismissed, or weekly limit reached)."
+                msg += f" Skipped {skipped} (already on it, or weekly limit reached)."
             if ended:
                 msg += f" Not added, the deal has ended: {', '.join(d.title for d in ended)}."
             if gate.blocked:

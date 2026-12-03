@@ -506,14 +506,15 @@ def add_with_note(p: UserProfile, gate, extra: str = "") -> tuple[list[Deal], st
     on_cal = {d.deal_id for d in store.calendar(p.name)}
     removed = store.dismissed(p.name)
     already = [d for d in gate.allowed if d.deal_id in on_cal]
-    earlier = [d for d in gate.allowed if d.deal_id in removed and d.deal_id not in on_cal]
-    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week, today=today())
-    full = len(gate.allowed) - len(already) - len(earlier) - len(added)
+    # They checked these themselves, so deals they removed earlier come back (auto-add never does this).
+    added = store.add(p.name, gate.allowed, limit=p.max_deals_per_week, today=today(), bring_back=True)
+    earlier = [d for d in added if d.deal_id in removed]
+    full = len(gate.allowed) - len(already) - len(added)
     note = f"Added {len(added)} deal(s) to your calendar." + extra
     if already:
         note += f" {len(already)} {'was' if len(already) == 1 else 'were'} already on your calendar."
     if earlier:
-        note += f" {len(earlier)} not added because you removed {'it' if len(earlier) == 1 else 'them'} before."
+        note += f" Brought back {len(earlier)} you'd removed before."
     if full:
         note += f" {full} not added: your calendar is full (limit {p.max_deals_per_week}). Remove some to make room."
     return added, note + blocked_note(gate.blocked)
