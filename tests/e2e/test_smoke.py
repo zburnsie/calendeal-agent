@@ -1,6 +1,8 @@
 """The main flows work end to end on every device, with no LLM key."""
 from __future__ import annotations
 
+import re
+
 from playwright.sync_api import expect
 
 from .helpers import add_first_picks, sign_up, wait_for_app_css
@@ -149,3 +151,20 @@ def test_tap_targets_are_44px(page_on):
     if go.count():
         _all_at_least_44(go, "Get deal", name)
     _all_at_least_44(page.locator(".sub .subbtn"), "subscribe button", name)
+
+
+def test_week_checklist_reads_like_the_cards(page_on):
+    """QA onboarding-picks-4: hint above the list, end dates like the cards, button says "checked"."""
+    name, page = page_on
+    sign_up(page, f"E2E Checklist {name}")
+    group = page.locator("#pick-choices")
+    expect(group).to_contain_text("Ready to add to my calendar")
+    hint = group.get_by_text("All checked. Tap to un-select any you don't want.")
+    expect(hint).to_be_visible()
+    boxes = group.locator("label")
+    assert hint.bounding_box()["y"] < boxes.first.bounding_box()["y"], "hint should sit above the checklist"
+    for text in boxes.all_inner_texts():
+        assert re.search(r"\((Ends|Starts) ", text), text
+        assert not re.search(r"\([A-Z][a-z]{2} \d{2}\)$", text.strip()), text   # no "(Dec 01)" start date
+    expect(page.get_by_role("button", name="Add checked deals to my calendar")).to_be_visible()
+    expect(page.get_by_text("Tap to un-select anything you don't want, then add.")).to_have_count(0)

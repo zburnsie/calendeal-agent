@@ -20,7 +20,7 @@ def sign_up(page: Page, name: str, categories: tuple[str, ...] = ("🍕 Food & r
         page.get_by_label("Add automatically").check()
     page.get_by_role("button", name="Save & find my deals").click()
     expect(page.get_by_role("tab", name="This week")).to_have_attribute("aria-selected", "true", timeout=60_000)
-    expect(page.get_by_role("button", name="Add selected to my calendar")).to_be_visible(timeout=60_000)
+    expect(page.get_by_role("button", name="Add checked deals to my calendar")).to_be_visible(timeout=60_000)
 
 
 def add_first_picks(page: Page, n: int = 2) -> None:
@@ -30,5 +30,5 @@ def add_first_picks(page: Page, n: int = 2) -> None:
     for i in range(boxes.count()):
         if i >= n:
             boxes.nth(i).uncheck()
-    page.get_by_role("button", name="Add selected to my calendar").click()
+    page.get_by_role("button", name="Add checked deals to my calendar").click()
     expect(page.get_by_text("Added", exact=False).first).to_be_visible(timeout=30_000)

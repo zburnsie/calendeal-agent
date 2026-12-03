@@ -339,7 +339,7 @@ def cards(deals: list[Deal], empty: str, google: bool = False) -> str:
 
 
 def choice_label(d: Deal) -> str:
-    return f"{d.title} @ {d.store} ({d.start:%b %d})"
+    return f"{d.title} @ {d.store} ({_ends(d)[0]})"   # same "Ends ..." text as the card (QA onboarding-picks-4)
 
 
 def about_md(p: UserProfile) -> str:
@@ -515,7 +515,7 @@ def week_view(session: dict):
         opts = [(choice_label(d), d.deal_id) for d in picks if d.deal_id not in on_cal]
         choices = gr.update(choices=opts, value=[v for _, v in opts], visible=bool(opts))
         add_btn = gr.update(visible=bool(opts))
-        added_note = "Tap to un-select anything you don't want, then add." if opts else ""
+        added_note = ""  # the hint is the checklist's info text; the note is only for "✅ Added ..." results
     return cards(picks, "No deals matched yet. Try more categories or interests."), choices, add_btn, added_note
 
 
@@ -746,8 +746,9 @@ def build() -> gr.Blocks:
                 week_sub = gr.HTML()
                 about = gr.Markdown("Fill out **Start** first.")
                 picks_html = gr.HTML(elem_id="picks")
-                pick_choices = gr.CheckboxGroup(label="Add to my calendar", visible=False, elem_id="pick-choices")
-                add_btn = gr.Button("Add selected to my calendar", variant="primary", visible=False)
+                pick_choices = gr.CheckboxGroup(label="Ready to add to my calendar", info="All checked. Tap to un-select any you don't want.",
+                                                visible=False, elem_id="pick-choices")
+                add_btn = gr.Button("Add checked deals to my calendar", variant="primary", visible=False)
                 week_note = gr.Markdown()
                 refresh = gr.Button("Refresh picks")
 
@@ -802,7 +803,7 @@ def build() -> gr.Blocks:
         add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
             add_selected, [session, pick_choices],
             [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html]).then(
-            idle("Add selected to my calendar"), None, add_btn)
+            idle("Add checked deals to my calendar"), None, add_btn)
         refresh.click(busy("Refreshing picks…"), None, refresh, queue=False).then(
             lambda s: find_deals(s) if s else (gr.update(),) * 4, session,
             [picks_html, pick_choices, add_btn, week_note]).then(

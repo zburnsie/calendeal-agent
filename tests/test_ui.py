@@ -178,3 +178,19 @@ def test_save_without_categories_or_interests_saves_nothing(temp_users):
     assert temp_users.load_profile("Name Only") is None
     with pytest.raises(app.gr.Error, match="name"):                 # the name check still comes first
         app.save_and_find("", [], "", "", "", "", "", "", 15, False, "Ask me first", 8)
+
+
+def test_checklist_uses_the_cards_end_date():
+    """QA onboarding-picks-4: the This week checklist says the same "Ends ..." as the deal card, not the start date."""
+    d = Deal("Pizza BOGO", "Pizza Pie Cafe", TODAY, date(2026, 12, 7))
+    ends = app._ends(d)[0]
+    assert ends == "Ends Mon Dec 7" and ends in app.card(d)
+    assert app.choice_label(d) == "Pizza BOGO @ Pizza Pie Cafe (Ends Mon Dec 7)"
+
+
+def test_week_view_hint_lives_in_the_checklist_not_the_note(monkeypatch):
+    from calendeal.models import UserProfile
+    session = {"profile": UserProfile(name="Test Person"), "picks": [Deal("Pizza BOGO", "Pizza Pie Cafe", TODAY, TODAY)]}
+    monkeypatch.setattr(app.store, "calendar", lambda name: [])
+    _, choices, add_btn, note = app.week_view(session)
+    assert choices["visible"] and add_btn["visible"] and note == ""
