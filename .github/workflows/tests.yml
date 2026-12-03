@@ -1,0 +1,47 @@
+# Unit tests + Playwright browser tests (iPhone 15, Pixel 7, Desktop Chrome) on every PR and push to main.
+# Offline: no API keys or secrets are used. Failure screenshots, videos and traces are uploaded as an artifact.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Unit tests
+        run: pytest -q --ignore=tests/e2e
+
+      - name: Browser tests (Playwright)
+        run: pytest tests/e2e -q --screenshot=only-on-failure --video=retain-on-failure --tracing=retain-on-failure
+
+      - name: Upload failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

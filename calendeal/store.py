@@ -19,11 +19,13 @@ removing a deal removes it from the calendar too (subscribers update automatical
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
 import re
 import secrets
+import tempfile
 import threading
 from dataclasses import asdict
 from pathlib import Path
@@ -32,7 +34,7 @@ from calendeal.ics import write_ics
 from calendeal.models import Deal, UserProfile
 
 ROOT = Path(__file__).resolve().parents[1]
-USERS = ROOT / "data" / "users"
+USERS = Path(os.getenv("CALENDEAL_USERS_DIR") or ROOT / "data" / "users")  # tests point this at a temp dir
 TABLE = "calendeal_user_data"
 
 
@@ -41,7 +43,7 @@ def slug(name: str) -> str:
 
 
 def user_dir(user: str) -> Path:
-    """Local folder for this user (data files without a database; the .ics download either way)."""
+    """Local folder for this user's data files when there's no database. Never served over HTTP."""
     d = USERS / slug(user)
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -177,14 +179,24 @@ def calendar(user: str) -> list[Deal]:
     return [Deal.from_dict(d) for d in _read_json(user, "calendar.json", [])]
 
 
-def _save_calendar(user: str, deals: list[Deal]) -> Path:
+def _save_calendar(user: str, deals: list[Deal]) -> None:
     _put(user, "calendar.json", json.dumps([x.to_dict() | {"reason": x.reason} for x in deals], indent=1))
-    return write_ics(sorted(deals, key=lambda x: x.start), user_dir(user) / "calendeal.ics")
+
+
+# The one-time .ics downloads live in one private temp folder per process, outside data/users, one
+# subfolder per user named by a keyed hash, so the path reveals no name and can't be guessed.
+_ICS_ROOT = Path(tempfile.mkdtemp(prefix="calendeal-ics-"))
+_ICS_SECRET = secrets.token_hex(16)
 
 
 def ics_path(user: str) -> Path:
-    """A local .ics file of the user's calendar (for the one-time download), rebuilt from the records."""
-    return write_ics(sorted(calendar(user), key=lambda x: x.start), user_dir(user) / "calendeal.ics")
+    """The user's calendar as an .ics file for the one-time download (same path on every call)."""
+    folder = _ICS_ROOT / hashlib.sha256((_ICS_SECRET + slug(user)).encode()).hexdigest()[:24]
+    folder.mkdir(exist_ok=True)
+    final = folder / "calendeal.ics"
+    tmp = write_ics(sorted(calendar(user), key=lambda x: x.start), folder / f".calendeal-{secrets.token_hex(4)}.tmp")
+    os.replace(tmp, final)  # atomic: a download never sees a half-written file
+    return final
 
 
 def add(user: str, deals: list[Deal], limit: int | None = None) -> list[Deal]:

@@ -89,3 +89,52 @@ def test_picks_schema_rejects_an_empty_list():
     from calendeal.matcher import Picks
     with pytest.raises(ValidationError):
         Picks(picks=[])
+
+
+# ---------- shared pool safety (QA finding monitoring-7) ----------
+# The app keeps one deal pool for every session. Scoring must never write onto those shared objects,
+# or one user's scores and "Why you" lines show up on another user's cards.
+
+def _snapshot(pool):
+    return [(id(d), d.score, d.reason) for d in pool]
+
+
+def test_match_and_search_leave_the_shared_pool_untouched():
+    from calendeal.matcher import Pick, Picks, search
+    from tests.fakes import StubStructured
+
+    pool = deals()
+    before = _snapshot(pool)
+    a = match(pool, profile(), retriever="tfidf", today=TODAY,
+              model=StubStructured(Picks(picks=[Pick(i=0, reason="for A")])))
+    b = search(pool, profile(name="b", interests=[], avoid=[]), "oil change", retriever="tfidf", today=TODAY)
+
+    assert _snapshot(pool) == before                      # nobody wrote on the shared deals
+    assert a and a[0].reason == "for A" and a[0].score > 0  # results carry their own score/reason
+    assert b and b[0].score > 0 and b[0].reason == ""
+    ids = {id(d) for d in pool}
+    assert not any(id(d) in ids for d in a + b)           # copies, not the pool's objects
+
+
+def test_two_profiles_scoring_one_pool_do_not_affect_each_other():
+    from calendeal.matcher import search
+
+    pool = deals()
+    first = [(d.deal_id, d.score) for d in retrieve(pool, profile(), retriever="tfidf", today=TODAY)]
+    hits_a = search(pool, profile(), "pizza", retriever="tfidf", today=TODAY)
+    kept_a = [(d.deal_id, d.score) for d in hits_a]
+    retrieve(pool, profile(name="b", interests=["oil change", "car wash"], stores=[], avoid=[]),
+             retriever="tfidf", today=TODAY)
+    search(pool, profile(name="b"), "car wash", retriever="tfidf", today=TODAY)
+    assert [(d.deal_id, d.score) for d in hits_a] == kept_a
+    assert [(d.deal_id, d.score) for d in retrieve(pool, profile(), retriever="tfidf", today=TODAY)] == first
+
+
+def test_rerank_does_not_write_reasons_on_its_input():
+    from calendeal.matcher import Pick, Picks, rerank_with_llm
+    from tests.fakes import StubStructured
+
+    cands = deals()[:4]
+    out = rerank_with_llm(cands, profile(), model=StubStructured(Picks(picks=[Pick(i=1, reason="yours")])))
+    assert out[0].reason == "yours" and out[0].deal_id == cands[1].deal_id
+    assert all(d.reason == "" for d in cands)
