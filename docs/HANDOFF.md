@@ -14,6 +14,12 @@ Template:
 
 ---
 
+## 2026-12-02 — Tessa (+ Claude) — branch `tessa/chroma-lock`
+**Did:** Fixed a crash in chat: when the agent's first action was two search tools at once, both threads opened the Chroma deal index at the same moment and Chroma raised `KeyError: '.../data/chroma'`. `vectorstore.collection()` is now locked so it opens once. Found while re-running LangSmith traces. Also re-ran `scripts/guardrail_check.py` on main with Spencer's deal-monitoring tools: 10/10 passed, all scored in LangSmith. 130 tests.
+**Left / next:** Nothing for this fix.
+**Broken or unsure:** `guardrail_check.py` prints a LangSmith deprecation warning for feedback without a session id; scores still save.
+**Files touched:** `calendeal/vectorstore.py`, `tests/test_vectorstore.py`, `docs/HANDOFF.md`.
+
 ## 2026-12-03 — Olivia (+ Claude) — branch `olivia/google-calendar-mobile`
 **Did:** Fixed Google Calendar on phones (Google can't subscribe from its phone apps at all, so phones now get send-yourself-the-link steps and a per-deal "+ Google Calendar" add; D25). Built Playwright browser tests (iPhone 15, Pixel 7, Desktop) and CI for every PR, plus the `/qa-cycle` agent team (tester → reviewer → designer → engineer → re-review; D26, `docs/QA_LOOP.md`). Ran the first cycle on everything incl. Spencer's deal monitoring: 17 fixes with tests, including two privacy holes (any student's data was reachable by name). Report: `docs/qa/2026-12-03-calendar-mobile.md`.
 **Left / next:** Team decisions in the report (name-only login, turning on the monitoring cron, Monitoring layout). Tessa's PR #18 is merged into main and into this branch. After deploy, check the phone Google steps and the "+ Google Calendar" buttons on a real Android and iPhone.

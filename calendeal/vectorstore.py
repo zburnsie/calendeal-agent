@@ -20,6 +20,7 @@ Build the index ahead of time (Render's build step does this, so the running app
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from calendeal.models import Deal
@@ -67,8 +68,21 @@ def _default_embedding_function():
     return LeanMiniLM()
 
 
+_lock = threading.Lock()
+
+
 def collection(embedding_function=None):
-    """The deals collection (created on first use). Pass an embedding_function only in tests."""
+    """The deals collection (created on first use). Pass an embedding_function only in tests.
+
+    Locked: the agent can run two search tools at once, and two threads opening Chroma at the same
+    moment crash it (KeyError on the data/chroma path).
+    """
+    global _collection, _embedder
+    with _lock:
+        return _open(embedding_function)
+
+
+def _open(embedding_function=None):
     global _collection, _embedder
     if _collection is None or embedding_function is not None:
         import chromadb
