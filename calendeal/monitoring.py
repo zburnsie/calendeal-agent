@@ -26,12 +26,21 @@ class GoalSelection(BaseModel):
     picks: list[GoalPick] = Field(max_length=MAX_NEW_MATCHES_PER_CHECK)
 
 
+def goal_end(goal: dict) -> date | None:
+    """The goal's last day, or None if the row has no usable expires_on (hand-edited or old data)."""
+    try:
+        return date.fromisoformat(goal["expires_on"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def has_active_goals(today: date | None = None) -> bool:
     today = today or date.today()
     for user in store.list_users():
-        if any(g.get("active", True) and date.fromisoformat(g["expires_on"]) >= today
-               for g in store.goals(user)):
-            return True
+        for g in store.goals(user):
+            end = goal_end(g)
+            if g.get("active", True) and end is not None and end >= today:
+                return True
     return False
 
 
@@ -251,13 +260,16 @@ def check_user(user: str, profile: UserProfile, deals: list[Deal], today: date |
     for goal in goals:
         if not goal.get("active", True):
             continue
-        if date.fromisoformat(goal["expires_on"]) < today:
+        end_date = goal_end(goal)
+        if end_date is None:
+            print(f"[warn] skipping goal {goal.get('id', '?')} for {user}: missing or invalid expires_on")
+            continue
+        if end_date < today:
             goal["active"] = False
             changed = True
             continue
 
         known = {m["deal"]["deal_id"] for m in goal.get("matches", [])}
-        end_date = date.fromisoformat(goal["expires_on"])
         candidates = [
             d for d in deals
             if d.deal_id not in known and d.deal_id not in dismissed
@@ -303,10 +315,15 @@ def check_all(deals: list[Deal], today: date | None = None, agentic: bool = Fals
     """Check every saved user's active goals. Returned rows are (user, goal, new matches)."""
     rows = []
     for user in store.list_users():
-        profile = store.load_profile(user)
-        if profile is None:
+        try:
+            profile = store.load_profile(user)
+            if profile is None:
+                continue
+            results = check_user(user, profile, deals, today, agentic=agentic)
+        except Exception as e:  # one user's bad data never stops everyone else's check
+            print(f"[warn] skipping goals for {user}: {e}")
             continue
-        for result in check_user(user, profile, deals, today, agentic=agentic):
+        for result in results:
             if result["new_matches"]:
                 rows.append((user, result["goal"], result["new_matches"]))
     return rows

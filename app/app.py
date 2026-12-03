@@ -392,7 +392,7 @@ def monitoring_view(session: dict):
     for result in results:
         goal = result["goal"]
         status = "Watching" if goal.get("active", True) else "Stopped"
-        goal_end = date.fromisoformat(goal["expires_on"])
+        goal_end = monitoring.goal_end(goal) or date.min  # a bad row shows no matches instead of crashing
         as_of = today() or date.today()
         matches = []
         for row in goal.get("matches", []):
@@ -407,7 +407,7 @@ def monitoring_view(session: dict):
         cards_html = cards(matches, empty_note)
         sections.append(
             f'<section class="goal"><h3>{html.escape(goal["query"])}</h3>'
-            f'<p class="meta">{status} · through {html.escape(goal["expires_on"])} · '
+            f'<p class="meta">{status} · through {html.escape(str(goal.get("expires_on", "?")))} · '
             f'{len(matches)} match(es) · last checked {html.escape(goal.get("checked_on") or "not checked")}</p>'
             f'{cards_html}</section>'
         )
@@ -416,7 +416,7 @@ def monitoring_view(session: dict):
     if sections:
         summary = "".join(sections)
     deal_options = [(choice_label(d), d.deal_id) for d in session["monitor_deals"]]
-    goal_options = [(f'{g["query"]} (through {g["expires_on"]})', g["id"])
+    goal_options = [(f'{g["query"]} (through {g.get("expires_on", "?")})', g["id"])
                     for g in saved_goals if g.get("active", True)]
     return summary, gr.update(choices=deal_options, value=[]), gr.update(choices=goal_options, value=None)
 
