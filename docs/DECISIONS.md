@@ -35,6 +35,7 @@ Decisions from the kickoff meeting (Nov 2026), plus anything decided later. Newe
 
 - **Where to host?** As built, the app doesn't fit Vercel: Vercel Python functions max out at 500 MB unzipped (our installed deps are ~1.9 GB, PyTorch alone 631 MB) and Gradio isn't a documented framework there. Options: Hugging Face Spaces (built for Gradio, key as a secret; creating a Gradio Space needs a PRO account; free tier sleeps when idle), or Vercel for a rewritten JS front end + the Python agent hosted elsewhere. Team decision.
 
+- **A typed name is the only login** (QA onboarding-picks-7b). Anyone who types another student's exact name on Start and saves gets her calendar, private subscribe link and goals, can remove her deals, and overwrites her profile. Options: (a) a light per-user secret (a personal return link or a short PIN set at sign-up, needed to reopen an existing name); (b) refuse to reuse an existing name from a new browser and point to the return link; (c) accept the risk for the class demo, demo profiles only, and record it here and in `GUARDRAILS.md`. Team decision; until then, don't invite real classmates to save profiles on the hosted app.
 - Is reading the Slickdeals RSS feed once a week OK with the professor, given its robots.txt disallows automated fetching of that path? (See `DATA_SOURCES.md`.)
 - Which local deal sources are actually reachable and allowed? (Facebook groups are mostly behind a login.)
 - Gradio was chosen for v1 (D16). Revisit (e.g., React) only if the swipe-to-dismiss UI is a must.

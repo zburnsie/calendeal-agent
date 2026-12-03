@@ -116,3 +116,34 @@ def test_reminder_settings_validate_the_number(tmp_path, monkeypatch):
         app.reminder_settings("P", True, "", [])          # on, but no number anywhere
     store.save_profile(UserProfile(name="P", sms_reminders=True, phone="+18015550100"))
     assert app.reminder_settings("P", True, "", [])[1] == "+18015550100"  # empty box keeps the saved number
+
+
+# ----- Start tab: demo dropdown, validation (QA onboarding-picks-1, -6, -7) -----
+
+@pytest.fixture
+def temp_users(tmp_path, monkeypatch):
+    from calendeal import store
+    monkeypatch.setenv("DATABASE_URL", "")             # files, never a teammate's real database
+    monkeypatch.setattr(store, "USERS", tmp_path / "users")
+    return store
+
+
+def test_demo_dropdown_lists_only_demo_profiles(temp_users):
+    from calendeal.models import UserProfile
+
+    temp_users.save_profile(UserProfile(name="Alice Student", interests=["pizza"], location="84604"))
+    choices = app.profile_choices()
+    assert choices == [("Demo: Eats out", "eats_out"), ("Demo: Grocery saver", "grocery_saver"),
+                       ("Demo: Online shopper", "online_shopper")]
+    values = [v for _, v in choices]
+    assert "alice_student" not in values and "example" not in values
+
+
+def test_load_existing_only_loads_demo_profiles(temp_users):
+    from calendeal.models import UserProfile
+
+    temp_users.save_profile(UserProfile(name="Alice Student", interests=["pizza"], location="84604"))
+    noop = app.load_existing("alice_student")
+    assert len(noop) == app.FORM_SIZE and all(u == app.gr.update() for u in noop)
+    assert app.load_existing("example") == [app.gr.update()] * app.FORM_SIZE
+    assert app.load_existing("eats_out")[0] == "Eats Out Emma"      # demos still fill the form

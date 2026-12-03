@@ -36,3 +36,19 @@ def test_layout_fits_the_screen(page_on):
     sign_up(page, f"E2E Layout {name}")
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 1, f"page scrolls sideways by {overflow}px on {name}"
+
+
+def test_demo_dropdown_hides_saved_students(page_on):
+    name, page = page_on
+    student = f"QA Phone One {name}"
+    sign_up(page, student)
+    page.reload()
+    page.get_by_role("tab", name="Start").wait_for()
+    page.get_by_label("Load a demo profile").click()
+    options = page.get_by_role("option")
+    expect(options.first).to_be_visible()
+    labels = options.all_inner_texts()
+    assert "Demo: Eats out" in labels, labels
+    assert not any("QA Phone One" in t or "qa_phone_one" in t or "example" in t.lower() for t in labels), labels
+    page.get_by_role("option", name="Demo: Eats out").click()
+    expect(page.get_by_label("Your name")).to_have_value("Eats Out Emma", timeout=10_000)

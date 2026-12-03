@@ -42,6 +42,9 @@ CATEGORY_LABELS = {
 }
 LABEL_TO_CAT = {v: k for k, v in CATEGORY_LABELS.items()}
 DEMO_PROFILES = {p.stem: p for p in sorted((ROOT / "profiles").glob("*.json"))}
+# The Start dropdown offers only these demo profiles, never students' saved profiles (QA onboarding-picks-7).
+# "example" is the CLI's default profile, not a useful demo.
+START_DEMOS = {stem: f"Demo: {stem.replace('_', ' ').capitalize()}" for stem in DEMO_PROFILES if stem != "example"}
 
 # ---------- look & feel (styling only) ----------
 # Bold & playful: cream paper, ink outlines with a chunky offset shadow, electric blue for actions,
@@ -363,14 +366,17 @@ def profile_to_form(p: UserProfile):
     )
 
 
+def profile_choices() -> list[tuple[str, str]]:
+    """(label, value) for the Start dropdown: demo profiles only. Listing saved users would show every
+    student's name and let anyone load their profile (QA onboarding-picks-7)."""
+    return [(label, stem) for stem, label in START_DEMOS.items()]
+
+
 def load_existing(choice: str):
-    if not choice:
+    """Fill the form from a demo profile. Anything else (e.g. a saved student's slug) is ignored."""
+    if choice not in START_DEMOS:
         return [gr.update()] * FORM_SIZE
-    if choice in DEMO_PROFILES:
-        p = UserProfile.load(DEMO_PROFILES[choice])
-    else:
-        p = store.load_profile(choice)
-    return profile_to_form(p) if p else [gr.update()] * FORM_SIZE
+    return profile_to_form(UserProfile.load(DEMO_PROFILES[choice]))
 
 
 # ---------- core actions ----------
@@ -651,7 +657,7 @@ def build() -> gr.Blocks:
 
         with gr.Tabs() as tabs:
             with gr.Tab("Start", id="start"):
-                existing = gr.Dropdown(choices=list(DEMO_PROFILES) + store.list_users(), label="Load a demo or saved profile",
+                existing = gr.Dropdown(choices=profile_choices(), label="Load a demo profile",
                                        value=None, allow_custom_value=False)
                 name = gr.Textbox(label="Your name", placeholder="Emma")
                 cats = gr.CheckboxGroup(choices=list(CATEGORY_LABELS.values()), label="What do you spend on? Tap all that apply")
