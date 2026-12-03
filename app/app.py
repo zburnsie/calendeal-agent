@@ -539,9 +539,6 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
                   sms_on=False, phone="", when=None, request: gr.Request = None):
     if not (name or "").strip():
         raise gr.Error("Add your name first.")
-    if not cats and not parse_list(interests):
-        # With nothing picked every deal scores 0 and none match (QA onboarding-picks-6).
-        raise gr.Error("Pick at least one thing you spend on, or type something in \"Anything specific?\"")
     sms_on, phone, kinds = reminder_settings(name.strip(), bool(sms_on), phone, when)
     p = UserProfile(
         name=name.strip(), categories=[LABEL_TO_CAT[c] for c in cats or []], interests=parse_list(interests),
@@ -550,6 +547,9 @@ def save_and_find(name, cats, interests, stores, brands, avoid, notes, location,
         hitl_mode="approve" if mode == "Ask me first" else "auto", max_deals_per_week=int(limit),
         sms_reminders=sms_on, phone=phone, remind_when=kinds,
     )
+    if not p.text().strip():
+        # Nothing to match on: every deal scores 0 and none show up (QA onboarding-picks-6). Nothing is saved.
+        raise gr.Error('Tell us at least one thing: tap what you spend on, or fill in "Anything specific?" or "Favorite stores".')
     store.save_profile(p)
     session = build_session(p)
     session["base_url"] = feed.public_base(dict(request.headers) if request is not None else None)

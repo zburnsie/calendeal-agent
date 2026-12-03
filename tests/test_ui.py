@@ -173,11 +173,24 @@ def test_load_existing_only_loads_demo_profiles(temp_users):
 
 
 def test_save_without_categories_or_interests_saves_nothing(temp_users):
-    with pytest.raises(app.gr.Error, match="at least one"):
+    with pytest.raises(app.gr.Error, match="Tell us at least one thing"):
         app.save_and_find("Name Only", [], "", "", "", "", "", "Provo, UT", 15, False, "Ask me first", 8)
     assert temp_users.load_profile("Name Only") is None
     with pytest.raises(app.gr.Error, match="name"):                 # the name check still comes first
         app.save_and_find("", [], "", "", "", "", "", "", 15, False, "Ask me first", 8)
+
+
+@pytest.mark.parametrize("field", ["stores", "brands", "notes", "online"])
+def test_save_with_only_stores_brands_notes_or_online_still_works(temp_users, monkeypatch, field):
+    """Review of onboarding-picks-6: anything UserProfile.text() matches on is enough (these profiles get picks)."""
+    monkeypatch.setattr(app, "build_session", lambda p: {"profile": p})   # no matching/LLM: this is about saving
+    monkeypatch.setattr(app, "find_deals", lambda s: ("", None, None, ""))
+    monkeypatch.setattr(app, "calendar_view", lambda s: ("", None, None, ""))
+    form = {"stores": "", "brands": "", "notes": "", "online": False}
+    form[field] = {"stores": "Maverik", "brands": "detergent: Tide", "notes": "Black Friday TVs", "online": True}[field]
+    app.save_and_find(f"Only {field}", [], "", form["stores"], form["brands"], "", form["notes"], "Provo, UT", 15,
+                      form["online"], "Ask me first", 8)
+    assert temp_users.load_profile(f"Only {field}") is not None
 
 
 def test_checklist_uses_the_cards_end_date():
