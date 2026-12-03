@@ -67,6 +67,8 @@ def test_compact_subscribe_card():
     assert ">🍎 Apple Calendar (iPhone, Mac)</a>" in html
     assert ">🍎 Subscribe in Apple Calendar (iPhone, Mac)</a>" in app.subscribe_box(s)
     assert "Google Calendar (Android or iPhone)" in html
+    # QA onboarding-picks-5: folded on the This week card, open on the Calendar tab
+    assert '<details class="gdet phone-only">' in html and '<details class="gdet phone-only" open>' in app.subscribe_box(s)
 
 
 def test_google_phone_block_steps_in_order():

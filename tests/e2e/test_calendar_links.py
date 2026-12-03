@@ -46,6 +46,11 @@ def test_subscribe_card_fits_the_device(page_on):
     if _is_phone(name):
         # The cid link is a dead end on phones (Android opens the app, which can't subscribe), so hide it
         expect(cid_button).to_be_hidden()
+        # QA onboarding-picks-5: the card stays short (Google steps folded away), Apple usable without opening
+        expect(phone_steps).not_to_have_attribute("open", re.compile(".*"))
+        expect(apple).to_be_visible()
+        height = card.bounding_box()["height"]
+        assert height <= 0.5 * page.evaluate("window.innerHeight"), f"step-1 card is {height:.0f}px tall"
         # QA calendar-linking-3: Android's option is a same-size button right under Apple's
         toggle = phone_steps.locator("summary")
         expect(toggle).to_have_text(re.compile("Google Calendar \\(Android or iPhone\\)"))

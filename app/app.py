@@ -191,6 +191,13 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub .gsteps li {margin: 0 0 10px; padding-left: 2px;}
 .sub .gsteps li::marker {font-family: var(--display); font-weight: 800;}
 .sub .gsteps .subbtn {margin: 8px 0 0 -20px;}  /* buttons span the full card width, not the list indent */
+.sub details.gdet {margin: 8px 0 4px;}
+.sub details.gdet > summary {list-style: none; margin: 0; cursor: pointer; display: flex; align-items: center;
+                             justify-content: center; gap: 8px; min-height: 44px;}
+.sub details.gdet > summary::-webkit-details-marker {display: none;}
+.sub details.gdet > summary::after {content: "▾";}
+.sub details.gdet[open] > summary::after {content: "▴";}
+.sub details.gdet .gbody {padding-top: 6px;}
 .sub .copyfail {margin: 8px 0 0;}
 .sub .copyfail[hidden] {display: none;}
 .sub .copyfail p {margin: 0 0 6px; font-size: .9em; color: var(--coral); font-weight: 600;}
@@ -621,15 +628,16 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         return "" if compact else '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
     e = html.escape
     lk = feed.links(session["profile"].name, session.get("base_url") or feed.public_base())
-    google_phone = google_phone_block(lk, open_=True)
     if compact:
+        # Apple stays one tap; the Google phone steps fold into a button-sized toggle (QA onboarding-picks-5)
         google = (f'<a class="subbtn desktop-only" href="{e(lk["google"])}" target="_blank" rel="noopener">Google Calendar</a>'
                   if lk["public"] else "")
         return ('<div class="sub step"><span class="stepno">1</span><b>Connect your calendar first</b>'
                 '<p class="meta">One time, then every deal you add lands on your calendar by itself. Google Calendar has one extra step.</p>'
                 f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">🍎 Apple Calendar (iPhone, Mac)</a>{google}</div>'
-                f'{google_phone if lk["public"] else ""}'
+                f'{google_phone_block(lk, False) if lk["public"] else ""}'
                 '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
+    google_phone = google_phone_block(lk, True)
     local_note = "" if lk["public"] else (
         '<p class="meta">This copy of the app is running on a computer, not online: Apple Calendar on this '
         "computer can subscribe now; Google Calendar needs the app online (e.g. Render) first.</p>")
