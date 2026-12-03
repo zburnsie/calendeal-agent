@@ -800,14 +800,16 @@ def build() -> gr.Blocks:
         saved.failure(idle("Save & find my deals"), None, go, queue=False)
         saved.success(lambda s: subscribe_box(s, compact=True), session, week_sub).then(
             idle("Save & find my deals"), None, go)
-        add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
+        added = add_btn.click(busy("Adding…"), None, add_btn, queue=False).then(
             add_selected, [session, pick_choices],
-            [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html]).then(
-            idle("Add checked deals to my calendar"), None, add_btn)
-        refresh.click(busy("Refreshing picks…"), None, refresh, queue=False).then(
+            [picks_html, pick_choices, add_btn, week_note, cal_html, remove_choices, ics_file, subscribe_html])
+        added.failure(idle("Add checked deals to my calendar"), None, add_btn, queue=False)
+        added.success(idle("Add checked deals to my calendar"), None, add_btn)
+        refreshed = refresh.click(busy("Refreshing picks…"), None, refresh, queue=False).then(
             lambda s: find_deals(s) if s else (gr.update(),) * 4, session,
-            [picks_html, pick_choices, add_btn, week_note]).then(
-            idle("Refresh picks"), None, refresh)
+            [picks_html, pick_choices, add_btn, week_note])
+        refreshed.failure(idle("Refresh picks"), None, refresh, queue=False)
+        refreshed.success(idle("Refresh picks"), None, refresh)
         remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
         goal_create.click(create_goal_ui, [session, goal_query, goal_days],
                           [goal_query, goals_html, monitor_matches, active_goals, goal_note])

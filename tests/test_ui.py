@@ -194,3 +194,18 @@ def test_week_view_hint_lives_in_the_checklist_not_the_note(monkeypatch):
     monkeypatch.setattr(app.store, "calendar", lambda name: [])
     _, choices, add_btn, note = app.week_view(session)
     assert choices["visible"] and add_btn["visible"] and note == ""
+
+
+@pytest.mark.parametrize("label", ["Save & find my deals", "Add checked deals to my calendar", "Refresh picks"])
+def test_busy_buttons_reset_even_when_the_action_fails(label):
+    """QA onboarding-picks-1 (+ review): a gr.Error stops a plain .then chain, which left buttons stuck on
+    "Finding your deals…" / "Adding…" / "Refreshing picks…". Each action step needs a .failure() reset."""
+    demo = app.build()
+    button = next(b for b in demo.blocks.values() if isinstance(b, app.gr.Button) and b.value == label)
+    fns = {f._id: f for f in demo.fns.values()}
+    resets = [f for f in fns.values() if [o._id for o in f.outputs] == [button._id] and f.fn() == app.idle(label)()]
+    on_failure = [f for f in resets if f.trigger_only_on_failure]
+    assert on_failure, f"{label!r} has no reset on failure"
+    action = fns[on_failure[0].trigger_after]
+    assert action.outputs and [o._id for o in action.outputs] != [button._id]   # follows the real work, not busy()
+    assert any(not f.trigger_only_on_failure for f in resets), f"{label!r} has no reset on success"
