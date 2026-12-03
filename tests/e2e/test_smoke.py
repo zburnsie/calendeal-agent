@@ -22,7 +22,10 @@ def test_monitoring_goal_round_trip(page_on):
     name, page = page_on
     sign_up(page, f"E2E Monitor {name}")
     page.get_by_role("tab", name="Monitoring").click()
-    page.get_by_label("What should I watch for?").fill("pizza")
+    box = page.get_by_label("What should I watch for?")
+    expect(box).to_be_editable(timeout=30_000)
+    box.fill("pizza")
+    expect(box).to_have_value("pizza")  # the tab-open refresh didn't wipe it
     page.get_by_role("button", name="Save deal goal").click()
     expect(page.locator("section.goal h3", has_text="pizza")).to_be_visible(timeout=30_000)
     expect(page.locator("section.goal .meta").first).not_to_contain_text("Â")  # no mojibake

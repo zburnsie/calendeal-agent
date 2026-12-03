@@ -15,6 +15,9 @@ def sign_up(page: Page, name: str, categories: tuple[str, ...] = ("🍕 Food & r
     page.get_by_role("button", name="Save & find my deals").click()
     expect(page.get_by_role("tab", name="This week")).to_have_attribute("aria-selected", "true", timeout=60_000)
     expect(page.get_by_role("button", name="Add selected to my calendar")).to_be_visible(timeout=60_000)
+    # The click chain ends by restoring the button label; wait for it so nothing still runs.
+    # (it sits on the Start tab, hidden now, so include hidden elements)
+    expect(page.get_by_role("button", name="Save & find my deals", include_hidden=True)).to_be_enabled(timeout=60_000)
 
 
 def add_first_picks(page: Page, n: int = 2) -> None:

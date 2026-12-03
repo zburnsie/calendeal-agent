@@ -38,6 +38,7 @@ def offline_env(port: int, users_dir: str) -> dict:
         "DEEPSEEK_API_KEY": "", "OPENAI_API_KEY": "", "ANTHROPIC_API_KEY": "", "VIRUSTOTAL_API_KEY": "",
         "TAVILY_API_KEY": "", "DATABASE_URL": "", "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false",
         "CALENDEAL_USERS_DIR": users_dir,
+        "CALENDEAL_CHROMA_DIR": "",  # in-memory index: never share data/chroma with unit tests or a dev app
         "CALENDEAL_TODAY": TODAY,
         "CALENDEAL_PUBLIC_URL": PUBLIC_URL,
         "CALENDEAL_APP_SOURCES": "sample",
