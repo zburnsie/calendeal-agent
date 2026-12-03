@@ -57,11 +57,28 @@ def test_compact_subscribe_card():
          "base_url": "https://calendeal.example.com"}
     html = app.subscribe_box(s, compact=True)
     assert "Connect your calendar first" in html and "webcal://" in html and "calendar.google.com" in html
+    assert "Google Calendar has one extra step" in html and "shows up there by itself" not in html
     for box in (html, app.subscribe_box(s)):
         # Google's phone app can't subscribe: the cid button is computer-only, phones get email/copy + steps
         assert 'class="subbtn desktop-only"' in box or 'class="desktop-only"' in box
-        assert 'class="gphone phone-only"' in box and "mailto:?" in box and "Copy my calendar link" in box
-        assert "settings/addbyurl" in box
+        assert 'class="gdet phone-only"' in box and "mailto:?" in box and "Copy my calendar link" in box
+    assert "settings/addbyurl" in app.subscribe_box(s)  # the desktop fallback link on the Calendar tab
+
+
+def test_google_phone_block_steps_in_order():
+    """QA calendar-linking-2: send yourself the link first (Email/Copy inside step 1), then the computer steps."""
+    from calendeal import feed
+    lk = feed.links("Test Person", "https://calendeal.example.com")
+    block = app.google_phone_block(lk, False)
+    assert block.startswith('<details class="gdet phone-only">') and " open" not in block.split(">")[0]
+    assert '<details class="gdet phone-only" open>' in app.google_phone_block(lk, True)
+    steps = block.split("<li>")[1:]
+    assert len(steps) == 3
+    assert "Send yourself the link" in steps[0] and "mailto:?" in steps[0] and "Copy my calendar link" in steps[0]
+    assert "Settings" in steps[1] and "Add calendar" in steps[1] and "From URL" in steps[1]
+    assert "Paste the link" in steps[2]
+    shown = block.replace(lk["email"].replace("&", "&amp;"), "")   # the email itself may carry the URL
+    assert "addbyurl" not in shown and "<code>" not in shown       # no raw URL to read on a phone
 
 
 def test_subscribe_box_hides_google_on_localhost():

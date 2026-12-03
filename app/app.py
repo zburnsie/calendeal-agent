@@ -188,8 +188,10 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
 .sub .meta {opacity: .75; font-size: .85em; margin: 8px 0 0 0;}
 .sub .subbtn.alt {background: #fff; color: var(--ink) !important;}
 .sub button.subbtn {width: 100%; font: inherit; font-weight: 800; cursor: pointer;}
-.sub .gphone {border-top: 2px dashed var(--ink); margin-top: 12px; padding-top: 8px;}
-.sub .gphone ol {margin: 6px 0 0 18px; padding: 0; font-size: .9em;}
+.sub .gsteps {margin: 8px 0 0 20px; padding: 0; font-size: .95em;}
+.sub .gsteps li {margin: 0 0 10px; padding-left: 2px;}
+.sub .gsteps li::marker {font-family: var(--display); font-weight: 800;}
+.sub .gsteps .subbtn {margin: 8px 0 0 -20px;}  /* buttons span the full card width, not the list indent */
 /* Google Calendar can't subscribe from a phone, so phones get a different Google block */
 .phone-only {display: none;}
 @media (hover: none) and (pointer: coarse) {
@@ -566,6 +568,34 @@ def add_selected(session: dict, ids: list[str]):
     return (picks_html, choices, add_btn, note, *calendar_view(session))
 
 
+def _copy_btn(lk: dict) -> str:
+    url_js = json.dumps(lk["url"]).replace('"', "&quot;")
+    return (f'<button type="button" class="subbtn alt" onclick="navigator.clipboard&&navigator.clipboard'
+            f'.writeText({url_js}).then(()=>{{this.textContent=\'✅ Link copied\'}})">📋 Copy my calendar link</button>')
+
+
+def google_phone_block(lk: dict, open_: bool) -> str:
+    """Google Calendar on a phone (D25): Google's phone app can't subscribe, so send yourself the link and finish
+    on a computer. Steps in the order you do them (QA calendar-linking-2). open_ is True on the Calendar tab."""
+    e = html.escape
+    email_btn = f'<a class="subbtn alt" href="{e(lk["email"])}">✉️ Email the link to myself</a>'
+    return (
+        f'<details class="gdet phone-only"{" open" if open_ else ""}>'
+        '<summary class="subbtn alt">Google Calendar (Android or iPhone)</summary>'
+        '<div class="gbody">'
+        '<p class="meta">Google\'s phone app can\'t add a calendar from a link, so you finish on a computer '
+        "(about a minute). After that, deals show up in the Google Calendar app by themselves.</p>"
+        '<ol class="gsteps">'
+        "<li><b>Send yourself the link.</b>"
+        f"{email_btn}{_copy_btn(lk)}</li>"
+        "<li>On a computer, open <b>Google Calendar</b>, then <b>Settings</b> &rarr; <b>Add calendar</b> &rarr; <b>From URL</b>.</li>"
+        "<li>Paste the link and click <b>Add calendar</b>.</li>"
+        "</ol>"
+        '<p class="meta">In a hurry? Every deal on the <b>Calendar</b> tab has a <b>+ Google Calendar</b> '
+        "button that adds just that deal from your phone (it won't update later).</p>"
+        "</div></details>")
+
+
 def subscribe_box(session: dict, compact: bool = False) -> str:
     """One-tap subscribe links (calendeal/feed.py). Subscribing once keeps the calendar up to date.
 
@@ -575,24 +605,12 @@ def subscribe_box(session: dict, compact: bool = False) -> str:
         return "" if compact else '<div class="empty">Fill out <b>Start</b> to get your calendar link.</div>'
     e = html.escape
     lk = feed.links(session["profile"].name, session.get("base_url") or feed.public_base())
-    url_js = json.dumps(lk["url"]).replace('"', "&quot;")
-    copy_btn = (f'<button type="button" class="subbtn alt" onclick="navigator.clipboard&&navigator.clipboard'
-                f'.writeText({url_js}).then(()=>{{this.textContent=\'✅ Link copied\'}})">📋 Copy my calendar link</button>')
-    email_btn = f'<a class="subbtn alt" href="{e(lk["email"])}">✉️ Email the link to myself</a>'
-    google_phone = (
-        '<div class="gphone phone-only"><b>Use Google Calendar?</b>'
-        '<p class="meta">Google\'s phone app can\'t add a calendar from a link, so this part takes one '
-        "minute on a computer. After that, deals show up in the Google Calendar app on your phone by themselves.</p>"
-        f"{email_btn}{copy_btn}"
-        f'<ol><li>On a computer, open <code>{e(lk["google_add_by_url"])}</code></li>'
-        "<li>Paste your link and click <b>Add calendar</b>.</li></ol>"
-        '<p class="meta">In a hurry? Each deal in the <b>Calendar</b> tab has a <b>+ Google Calendar</b> '
-        "button that adds just that deal from your phone (it won't update later).</p></div>")
+    google_phone = google_phone_block(lk, open_=True)
     if compact:
         google = (f'<a class="subbtn desktop-only" href="{e(lk["google"])}" target="_blank" rel="noopener">Google Calendar</a>'
                   if lk["public"] else "")
         return ('<div class="sub step"><span class="stepno">1</span><b>Connect your calendar first</b>'
-                '<p class="meta">One time. Every deal you add below then shows up there by itself.</p>'
+                '<p class="meta">One time, then every deal you add lands on your calendar by itself. Google Calendar has one extra step.</p>'
                 f'<div class="subrow"><a class="subbtn" href="{e(lk["apple"])}">Apple Calendar</a>{google}</div>'
                 f'{google_phone if lk["public"] else ""}'
                 '<p class="meta">Other apps, or not sure? See the <b>Calendar</b> tab.</p></div>')
