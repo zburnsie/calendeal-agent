@@ -16,7 +16,7 @@ Template:
 
 ## 2026-12-03 — Olivia (+ Claude) — branch `olivia/google-calendar-mobile`
 **Did:** Fixed Google Calendar on phones (Google can't subscribe from its phone apps at all, so phones now get send-yourself-the-link steps and a per-deal "+ Google Calendar" add; D25). Built Playwright browser tests (iPhone 15, Pixel 7, Desktop) and CI for every PR, plus the `/qa-cycle` agent team (tester → reviewer → designer → engineer → re-review; D26, `docs/QA_LOOP.md`). Ran the first cycle on everything incl. Spencer's deal monitoring: 17 fixes with tests, including two privacy holes (any student's data was reachable by name). Report: `docs/qa/2026-12-03-calendar-mobile.md`.
-**Left / next:** Team decisions in the report (name-only login, turning on the monitoring cron, Monitoring layout). Merge Tessa's PR #18 first (this branch includes it). After deploy, check the phone Google steps and the "+ Google Calendar" buttons on a real Android and iPhone.
+**Left / next:** Team decisions in the report (name-only login, turning on the monitoring cron, Monitoring layout). Tessa's PR #18 is merged into main and into this branch. After deploy, check the phone Google steps and the "+ Google Calendar" buttons on a real Android and iPhone.
 **Broken or unsure:** Not tested on real devices, only Playwright emulation. Anyone who types another student's exact name still gets into her profile (7b, needs a decision).
 **Files touched:** `app/app.py`, `calendeal/{feed,store,monitoring,matcher,agent,main}.py`, `tests/` (+ `tests/e2e/`), `.claude/`, `.github/workflows/tests.yml`, docs.
 
