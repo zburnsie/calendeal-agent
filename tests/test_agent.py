@@ -140,3 +140,23 @@ def test_my_calendar_steps_aside_when_add_is_in_the_same_step():
     tools = {m.name: m.content for m in a.graph.get_state(a.config).values["messages"] if m.type == "tool"}
     assert tools["my_calendar"].startswith("Not checked separately")
     assert "Pizza" in tools["add_to_calendar"]
+
+
+def test_agent_keeps_why_you_without_writing_on_the_shared_pool(monkeypatch):
+    # QA finding monitoring-7: picks are copies now, so the agent must add its own scored copy
+    # (with the "why you" line) to the calendar, and the shared pool must stay untouched.
+    from dataclasses import replace
+
+    from calendeal import matcher
+    monkeypatch.setattr(matcher, "rerank_with_llm",
+                        lambda c, p, use_llm=True, model=None: [replace(c[0], reason="for you")])
+    shared = pool()
+    me = UserProfile(name="Auto", hitl_mode="auto", interests=["pizza"])
+    pid = matcher.match(shared, me, today=TODAY)[0].deal_id
+    model = ScriptedModel(script=[tool_call("weekly_picks", {}, "c1"),
+                                  tool_call("add_to_calendar", {"deal_ids": [pid]}, "c2"),
+                                  AIMessage(content="Done!")])
+    a = CalenDealAgent(me, shared, model=model, today=TODAY)
+    a.chat("add my best pick")
+    assert [(d.deal_id, d.reason) for d in store.calendar("Auto")] == [(pid, "for you")]
+    assert all(d.reason == "" and d.score == 0.0 for d in shared)

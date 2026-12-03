@@ -108,6 +108,9 @@ class CalenDealAgent:
         self.pool = pool
         self.today = today
         self.thread_id = thread_id or f"{store.slug(profile.name)}-chat"
+        # The matcher returns scored copies (the pool is shared by every session). Keep this user's
+        # copies so an add or approval carries their score and "why you" line.
+        self._scored: dict[str, Deal] = {}
         self.model = model if model is not None else llm.get_model(temperature=0.3)
         self.graph = self._build() if self.model is not None else None
 
@@ -115,21 +118,19 @@ class CalenDealAgent:
     def _tools(self):
         agent = self
 
-        def by_ids(ids: list[str]) -> list[Deal]:
-            wanted = {i.strip("[] ") for i in ids}
-            return [d for d in agent.pool if d.deal_id in wanted]
+        by_ids = agent._by_ids
 
         @tool
         def search_deals(query: str) -> str:
             """Search this week's deals for what the user is asking about (e.g. 'cheap pizza tonight',
             'oil change', 'detergent'). Returns matching deals with their ids."""
-            return _fmt(matcher.search(agent.pool, agent.profile, query, k=6, today=agent.today))
+            return _fmt(agent._remember(matcher.search(agent.pool, agent.profile, query, k=6, today=agent.today)))
 
         @tool
         def weekly_picks() -> str:
             """The deals picked for this user this week based on their profile, with reasons."""
             picks = matcher.match(agent.pool, agent.profile, today=agent.today, model=agent.model)
-            return _fmt(picks)
+            return _fmt(agent._remember(picks))
 
         @tool
         def create_deal_goal(query: str, duration_days: int = 7) -> str:
@@ -242,6 +243,15 @@ class CalenDealAgent:
         return create_agent(self.model, tools=self._tools(), system_prompt=prompt,
                             middleware=middleware, checkpointer=InMemorySaver())
 
+    def _remember(self, deals: list[Deal]) -> list[Deal]:
+        self._scored.update((d.deal_id, d) for d in deals)
+        return deals
+
+    def _by_ids(self, ids: list[str]) -> list[Deal]:
+        """Deals by id, preferring this user's scored copies over the shared pool's objects."""
+        wanted = {i.strip("[] ") for i in ids}
+        return [self._scored.get(d.deal_id, d) for d in self.pool if d.deal_id in wanted]
+
     # ----- running it -----
     @property
     def config(self) -> dict:
@@ -263,7 +273,7 @@ class CalenDealAgent:
             for r in requests:
                 ids += r.get("args", {}).get("deal_ids", [])
             self._n_pending = max(len(requests), 1)
-            pending = [d for d in self.pool if d.deal_id in {i.strip("[] ") for i in ids}]
+            pending = self._by_ids(ids)
             return {"reply": "Want me to add these to your calendar?", "pending": pending}
         return {"reply": self._reply_text(result), "pending": None}
 
