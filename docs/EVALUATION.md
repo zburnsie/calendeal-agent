@@ -90,6 +90,15 @@ Taken from LangSmith project `calendeal` after running `python scripts/guardrail
 
 ![Weekly picks pipeline trace](images/langsmith/weekly-picks.png)
 
+**7. The agent plans across tools on its own (availability feature, D27, PR #21).** Request: *"Find me a cheap dinner deal and a movie deal this week and put them on my calendar."* With no fixed script, the agent split it into two searches in one step (`search_deals` "cheap dinner deal" + "movie deal"), then said *"Let me check open times for the two in-person ones"* and called `find_times` for each, then `add_to_calendar` with the times it chose. Its reply put dinner on Tuesday 6 pm and explained the $5 movie deal only runs on Tuesdays. Whole turn: ~7 s, ~11K tokens, $0.0006.
+
+![The agent splits the request, checks open times, then adds](images/langsmith/availability-trace.png)
+
+**8. It adapts when told it's wrong.** The run list for the same conversation and an earlier food chat. After *"Actually I'm busy Tuesday, can you move whatever is on Tuesday?"* the agent called `reschedule`, moved dinner to Thursday, and explained the Tuesday-only movie couldn't move (output *"Moved the [$10 Student Meal Deal…"*). The bottom pair is an earlier run of the same test, before a bug fix (it had put a Tuesday-only deal on Thursday); the top pair is after.
+
+![Chat runs: plan, then reschedule](images/langsmith/availability-chats.png)
+![Earlier food chats](images/langsmith/food-chats.png)
+
 ## Results
 
 **Run it:** `python scripts/compare_runs.py` runs the 4 settings above on one snapshot for the 3 demo profiles (Emma: food/entertainment, Gabe: grocery/health/car with Tide + Crest, Olivia: clothing/electronics/gifts/shopping) and writes `docs/eval/<snapshot>/results.md`. Each run × profile is a LangSmith trace named `eval: …`, tag `eval-comparison`. Relevance needs people: a teammate who didn't build the matcher fills `relevant (y/n)` in the **blind** `labels.csv` (no run names, shuffled), then `python scripts/compare_runs.py --score docs/eval/<snapshot>`.
