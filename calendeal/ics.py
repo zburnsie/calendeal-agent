@@ -48,23 +48,53 @@ def describe(deal: Deal) -> str:
         lines.append(deal.url)
     if deal.link_safe is None and deal.url:
         lines.append("(link not yet safety-checked)")
-    lines.append(f"Ends {deal.end:%a %b %d}")
+    if deal.when:
+        lines.append(f"Planned for a time you said you're free. The deal runs {deal.start:%a %b %d}–{deal.end:%a %b %d}; "
+                     "ask CalenDeal chat to move it.")
+    else:
+        lines.append(f"Ends {deal.end:%a %b %d}")
     return "\n".join(lines)
 
 
-def to_vevent(deal: Deal, reminder_minutes: int, stamp: str) -> list[str]:
+# Timed events (an in-person deal scheduled for a time you're free, D27) need the zone's rules in the
+# file. US Mountain Time; used only when CALENDEAL_TIMEZONE is America/Denver (the default).
+DENVER = [
+    "BEGIN:VTIMEZONE", "TZID:America/Denver",
+    "BEGIN:DAYLIGHT", "TZOFFSETFROM:-0700", "TZOFFSETTO:-0600", "TZNAME:MDT",
+    "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "END:DAYLIGHT",
+    "BEGIN:STANDARD", "TZOFFSETFROM:-0600", "TZOFFSETTO:-0700", "TZNAME:MST",
+    "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "END:STANDARD",
+    "END:VTIMEZONE",
+]
+TIMED_REMINDER_MINUTES = 60  # an hour before you go (all-day events use CALENDEAL_REMINDER_MINUTES)
+
+
+def _times(deal: Deal, tz: str) -> tuple[list[str], bool]:
+    """DTSTART/DTEND lines, and whether the event is timed."""
+    from calendeal.scheduling import LENGTH, parse
+
+    t = parse(deal.when)
+    if t is None:
+        return [f"DTSTART;VALUE=DATE:{deal.start:%Y%m%d}",
+                f"DTEND;VALUE=DATE:{deal.end + timedelta(days=1):%Y%m%d}"], False  # all-day end is exclusive
+    zone = f";TZID={tz}" if tz == "America/Denver" else ""  # other zones: floating local time
+    return [f"DTSTART{zone}:{t:%Y%m%dT%H%M%S}", f"DTEND{zone}:{t + LENGTH:%Y%m%dT%H%M%S}"], True
+
+
+def to_vevent(deal: Deal, reminder_minutes: int, stamp: str, tz: str = "America/Denver") -> list[str]:
     summary = f"{deal.title} · {deal.store}"
     if deal.promo_code:
         summary += f" · code {deal.promo_code}"
+    times, timed = _times(deal, tz)
     lines = [
         "BEGIN:VEVENT",
         f"UID:{deal.deal_id}@calendeal",
         f"DTSTAMP:{stamp}",
-        f"DTSTART;VALUE=DATE:{deal.start:%Y%m%d}",
-        f"DTEND;VALUE=DATE:{deal.end + timedelta(days=1):%Y%m%d}",  # all-day end is exclusive
+        *times,
         f"SUMMARY:{_esc(summary)}",
         f"DESCRIPTION:{_esc(describe(deal))}",
-        "TRANSP:TRANSPARENT",  # don't block free/busy
+        # all-day deal windows don't block free/busy; a planned outing does
+        "TRANSP:OPAQUE" if timed else "TRANSP:TRANSPARENT",
         f"CATEGORIES:{_esc(deal.category or 'deal')}",
     ]
     if deal.location:
@@ -75,7 +105,7 @@ def to_vevent(deal: Deal, reminder_minutes: int, stamp: str) -> list[str]:
         "BEGIN:VALARM",
         "ACTION:DISPLAY",
         f"DESCRIPTION:{_esc(summary)}",
-        f"TRIGGER:-PT{reminder_minutes}M",
+        f"TRIGGER:-PT{TIMED_REMINDER_MINUTES if timed else reminder_minutes}M",
         "END:VALARM",
         "END:VEVENT",
     ]
@@ -122,8 +152,10 @@ def build_ics(deals: list[Deal], calendar_name: str | None = None, placeholder: 
         "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
         "X-PUBLISHED-TTL:PT1H",
     ]
+    if tz == "America/Denver" and any(d.when for d in deals):
+        lines += DENVER
     for d in deals:
-        lines += to_vevent(d, minutes, stamp)
+        lines += to_vevent(d, minutes, stamp, tz)
     if placeholder and not deals:
         lines += placeholder_event(stamp)
     lines.append("END:VCALENDAR")
