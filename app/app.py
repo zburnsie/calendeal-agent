@@ -377,23 +377,21 @@ def load_existing(choice: str):
 
 def build_session(p: UserProfile) -> dict:
     session = {"profile": p, "agent": CalenDealAgent(p, list(POOL), today=today()), "picks": []}
-    monitoring.check_user(p.name, p, POOL, today())
     return session
 
 
 def monitoring_view(session: dict):
+    """Draw the saved goals. Read-only: deal checks run only from check_monitoring, a new goal, or the cron job."""
     if not session:
         return '<div class="empty">Fill out <b>Start</b> first to save deal goals.</div>', gr.update(choices=[]), gr.update(choices=[])
     p = session["profile"]
-    results = monitoring.check_user(p.name, p, POOL, today())
     saved_goals = store.goals(p.name)
+    as_of = today() or date.today()
     all_matches = []
     sections = []
-    for result in results:
-        goal = result["goal"]
-        status = "Watching" if goal.get("active", True) else "Stopped"
+    for goal in saved_goals:
         goal_end = monitoring.goal_end(goal) or date.min  # a bad row shows no matches instead of crashing
-        as_of = today() or date.today()
+        status = ("Stopped" if not goal.get("active", True) else "Expired" if goal_end < as_of else "Watching")
         matches = []
         for row in goal.get("matches", []):
             deal = Deal.from_dict(row["deal"])
@@ -417,7 +415,7 @@ def monitoring_view(session: dict):
         summary = "".join(sections)
     deal_options = [(choice_label(d), d.deal_id) for d in session["monitor_deals"]]
     goal_options = [(f'{g["query"]} (through {g.get("expires_on", "?")})', g["id"])
-                    for g in saved_goals if g.get("active", True)]
+                    for g in saved_goals if g.get("active", True) and (monitoring.goal_end(g) or date.min) >= as_of]
     return summary, gr.update(choices=deal_options, value=[]), gr.update(choices=goal_options, value=None)
 
 
@@ -428,16 +426,28 @@ def create_goal_ui(session: dict, query: str, days: int):
         monitoring.create(session["profile"].name, query, int(days), today())
     except ValueError as e:
         raise gr.Error(str(e)) from e
+    p = session["profile"]
+    monitoring.check_user(p.name, p, POOL, today())  # the new goal's one check against this snapshot
     view, deals, goals = monitoring_view(session)
     return "", view, deals, goals, f"Saved. Checked against the current {len(POOL)} deal(s)."
 
 
 def refresh_monitoring(session: dict):
-    if not session:
-        view, deals, goals = monitoring_view(session)
-        return view, deals, goals, "Fill out the Start tab first."
+    """Opening the tab: show saved goals, no deal check."""
     view, deals, goals = monitoring_view(session)
-    return view, deals, goals, "Checked saved goals against the current deal snapshot."
+    return view, deals, goals, "" if session else "Fill out the Start tab first."
+
+
+def check_monitoring(session: dict):
+    """The 'Check current deals' button: look for new matches in deals not checked before."""
+    if not session:
+        return refresh_monitoring(session)
+    p = session["profile"]
+    results = monitoring.check_user(p.name, p, POOL, today())
+    new = sum(len(r["new_matches"]) for r in results)
+    view, deals, goals = monitoring_view(session)
+    return view, deals, goals, (f"Found {new} new match(es)." if new else
+                                "No new matches. Matches only change when new deals come in.")
 
 
 def add_monitor_matches(session: dict, ids: list[str]):
@@ -742,7 +752,7 @@ def build() -> gr.Blocks:
         remove_btn.click(remove_selected, [session, remove_choices], [cal_html, remove_choices, ics_file, subscribe_html])
         goal_create.click(create_goal_ui, [session, goal_query, goal_days],
                           [goal_query, goals_html, monitor_matches, active_goals, goal_note])
-        goal_refresh.click(refresh_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
+        goal_refresh.click(check_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
         monitor_tab.select(refresh_monitoring, session, [goals_html, monitor_matches, active_goals, goal_note])
         monitor_add.click(add_monitor_matches, [session, monitor_matches],
                           [goals_html, monitor_matches, active_goals, goal_note,

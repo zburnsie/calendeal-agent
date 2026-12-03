@@ -163,3 +163,83 @@ def agent_tools(p: UserProfile, deals: list[Deal]) -> dict:
 def test_agent_goal_tool_explains_a_rejected_goal():
     out = agent_tools(user("A"), [deal("Pizza night")])["create_deal_goal"].invoke({"query": "the"})
     assert "Name the thing to watch for" in out and store.goals("A") == []
+
+
+# ---------- monitoring-1: checking is idempotent per snapshot; viewing is read-only ----------
+
+def laptops(n: int, start: int = 0) -> list[Deal]:
+    return [deal(f"Laptop model {i} 20% off", f"Store {i}") for i in range(start, start + n)]
+
+
+def current_matches(name: str, goal_id: str) -> list[str]:
+    g = next(g for g in store.goals(name) if g["id"] == goal_id)
+    return [m["deal"]["deal_id"] for m in g["matches"]
+            if m.get("qualified") is True and m["deal"]["end"] >= TODAY.isoformat()]
+
+
+def test_checking_the_same_deals_twice_adds_nothing_and_writes_nothing():
+    p = user("A")
+    goal = monitoring.create("A", "laptop", 7, TODAY)
+    deals = laptops(6) + [deal("Pizza night half price")]
+    first = monitoring.check_user("A", p, deals, TODAY)
+    assert sum(len(r["new_matches"]) for r in first) > 0
+    before = raw_goals("A")
+    second = monitoring.check_user("A", p, list(reversed(deals)), TODAY)  # same snapshot, any order
+    assert all(r["new_matches"] == [] for r in second)
+    assert raw_goals("A") == before
+    assert len(current_matches("A", goal["id"])) == len(first[0]["new_matches"])
+
+
+def test_one_new_matching_deal_adds_exactly_that_deal():
+    p = user("A")
+    goal = monitoring.create("A", "laptop", 7, TODAY)
+    deals = laptops(5) + [deal("Pizza night half price")]  # 5 laptops, at most 3 are added per check
+    monitoring.check_user("A", p, deals, TODAY)
+    new = deal("Laptop sleeve and laptop stand bundle", "Desk Co")
+    results = monitoring.check_user("A", p, deals + [new], TODAY)
+    added = next(r for r in results if r["goal"]["id"] == goal["id"])["new_matches"]
+    assert [m["deal"]["deal_id"] for m in added] == [new.deal_id]
+
+
+def test_matches_per_goal_never_pass_the_cap():
+    p = user("A")
+    goal = monitoring.create("A", "laptop", 30, TODAY)
+    deals: list[Deal] = []
+    for batch in range(6):  # six new snapshots, each with three new laptop deals
+        deals = deals + laptops(3, start=batch * 3)
+        monitoring.check_user("A", p, deals, TODAY)
+        monitoring.check_user("A", p, deals, TODAY)
+    assert len(current_matches("A", goal["id"])) == monitoring.MAX_MATCHES_PER_GOAL
+
+
+@pytest.fixture
+def app_session(app, monkeypatch):
+    class NoAgent:
+        def __init__(self, *a, **kw):
+            pass
+
+    monkeypatch.setattr(app, "CalenDealAgent", NoAgent)
+    monkeypatch.setattr(app, "POOL", laptops(6))
+    p = user("A")
+    monitoring.create("A", "laptop", 7, TODAY)
+    return p
+
+
+def test_opening_the_monitoring_tab_is_read_only(app, app_session):
+    before = raw_goals("A")
+    session = app.build_session(app_session)
+    for _ in range(3):
+        app.monitoring_view(session)
+        app.refresh_monitoring(session)  # what selecting the tab runs
+    assert raw_goals("A") == before
+
+
+def test_check_button_and_new_goal_run_one_check(app, app_session):
+    session = app.build_session(app_session)
+    view, *_ , note = app.check_monitoring(session)
+    assert len(current_matches("A", store.goals("A")[0]["id"])) == monitoring.MAX_NEW_MATCHES_PER_CHECK
+    before = raw_goals("A")
+    app.check_monitoring(session)
+    assert raw_goals("A") == before  # same snapshot, nothing new
+    app.create_goal_ui(session, "laptop stand", 7)
+    assert store.goals("A")[0]["checked_on"] == TODAY.isoformat()

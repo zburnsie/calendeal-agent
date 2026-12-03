@@ -256,8 +256,13 @@ def _review_legacy_matches(goal: dict, end_date: date, today: date, model=None,
 
 def check_user(user: str, profile: UserProfile, deals: list[Deal], today: date | None = None,
                agentic: bool = False) -> list[dict]:
-    """Record new matches for active goals; return per-goal additions from this check."""
+    """Record new matches for active goals; return per-goal additions from this check.
+
+    Each deal is considered once per goal ("seen_deal_ids"), so checking the same snapshot again
+    adds nothing and writes nothing; only deals new since the last check can become matches.
+    """
     today = today or date.today()
+    pool_ids = {d.deal_id for d in deals}
     goals = store.goals(user)
     dismissed = store.dismissed(user)
     additions: dict[str, list[dict]] = {}
@@ -276,11 +281,14 @@ def check_user(user: str, profile: UserProfile, deals: list[Deal], today: date |
             continue
 
         known = {m["deal"]["deal_id"] for m in goal.get("matches", [])}
+        seen = set(goal.get("seen_deal_ids", []))
+        in_window = [d for d in deals if d.end >= today and d.start <= end_date]
         candidates = [
-            d for d in deals
-            if d.deal_id not in known and d.deal_id not in dismissed
-            and d.end >= today and d.start <= end_date
+            d for d in in_window
+            if d.deal_id not in known and d.deal_id not in dismissed and d.deal_id not in seen
         ]
+        if not candidates and not agentic:
+            continue  # nothing new since the last check: no change, no write
         model = llm.get_model(temperature=0) if agentic else None
         hits = matcher.search(candidates, profile, goal["query"], k=MAX_RETRIEVAL_CANDIDATES, today=today)
         qualified_hits = _qualify_goal_matches(goal["query"], hits, model=model, use_llm=agentic)
@@ -292,10 +300,11 @@ def check_user(user: str, profile: UserProfile, deals: list[Deal], today: date |
             last_search = date.fromisoformat(goal["last_targeted_on"]) if goal.get("last_targeted_on") else None
             if last_search is None or (today - last_search).days >= TARGET_SEARCH_INTERVAL_DAYS:
                 _agent_target_search(goal, profile, deals, qualified_hits, current_matches, today, model=model)
+                pool_ids = {d.deal_id for d in deals}
+                in_window = [d for d in deals if d.end >= today and d.start <= end_date]
                 candidates = [
-                    d for d in deals
-                    if d.deal_id not in known and d.deal_id not in dismissed
-                    and d.end >= today and d.start <= end_date
+                    d for d in in_window
+                    if d.deal_id not in known and d.deal_id not in dismissed and d.deal_id not in seen
                 ]
                 hits = matcher.search(candidates, profile, goal["query"],
                                       k=MAX_RETRIEVAL_CANDIDATES, today=today)
@@ -309,6 +318,8 @@ def check_user(user: str, profile: UserProfile, deals: list[Deal], today: date |
             fresh.append(record)
         if fresh:
             additions[goal["id"]] = fresh
+        # Remember what this check considered; forget deals that left the snapshot (keeps the list small).
+        goal["seen_deal_ids"] = sorted((seen | {d.deal_id for d in in_window}) & pool_ids)
         goal["checked_on"] = today.isoformat()
         changed = True
 
