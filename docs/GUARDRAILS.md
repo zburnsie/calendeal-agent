@@ -1,5 +1,7 @@
 # Guardrails
 
+> **Evidence that these trigger:** `scripts/guardrail_check.py` (10/10 pass) and LangSmith screenshots with explanations in [`EVALUATION.md` → Evidence: LangSmith screenshots](EVALUATION.md#evidence-langsmith-screenshots-dec-3-2026).
+
 What keeps the agent from doing something bad, and how each guardrail maps to what we covered in class (middleware, human-in-the-loop).
 
 ## 1. Link safety middleware — Tier 1
