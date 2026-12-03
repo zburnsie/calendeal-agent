@@ -78,3 +78,43 @@ def test_demo_dropdown_hides_saved_students(page_on):
     assert not any("QA Phone One" in t or "qa_phone_one" in t or "example" in t.lower() for t in labels), labels
     page.get_by_role("option", name="Demo: Eats out").click()
     expect(page.get_by_label("Your name")).to_have_value("Eats Out Emma", timeout=10_000)
+
+
+TABS = ("Start", "This week", "Calendar", "Monitoring", "Chat")
+
+
+def _header_is_one_clear_row(page, where):
+    """All 5 tab pills on one row, nothing hidden in a "More tabs" menu, and the status line above them
+    (QA layout-a11y-1, layout-a11y-2)."""
+    boxes = [page.get_by_role("tab", name=t).bounding_box() for t in TABS]
+    assert all(boxes), f"a tab isn't rendered on {where}"
+    assert len({round(b["y"]) for b in boxes}) == 1, f"tabs wrap onto 2 rows on {where}: {[b['y'] for b in boxes]}"
+    expect(page.get_by_role("button", name="More tabs")).to_be_hidden()
+    status = page.locator(".block.status").bounding_box()
+    assert status["y"] + status["height"] <= min(b["y"] for b in boxes), f"status line overlaps the tabs on {where}"
+    size = page.locator(".block.status p").evaluate("p => parseFloat(getComputedStyle(p).fontSize)")
+    assert size >= 12, f"status text is {size}px on {where}"
+    # Compare with the device width, not innerWidth: a phone browser widens its layout viewport to fit
+    # content that's too wide, so innerWidth alone would hide an overflow.
+    width = page.viewport_size["width"]
+    page_width = page.evaluate("Math.max(document.documentElement.scrollWidth, window.innerWidth)")
+    assert page_width <= width + 1, f"page is {page_width}px wide on a {width}px screen ({where})"
+    assert max(b["x"] + b["width"] for b in boxes) <= width, f"last tab runs off the screen on {where}"
+
+
+def test_header_tabs_one_row_status_clear(page_on):
+    name, page = page_on
+    _header_is_one_clear_row(page, name)
+
+
+def test_header_tabs_one_row_at_375px(browser, app_url, playwright):
+    for width in (375, 360):
+        spec = {**playwright.devices["iPhone 15"], "viewport": {"width": width, "height": 812}}
+        context = browser.new_context(**spec)
+        try:
+            page = context.new_page()
+            page.goto(app_url)
+            page.get_by_role("tab", name="Start").wait_for()
+            _header_is_one_clear_row(page, f"{width}px")
+        finally:
+            context.close()

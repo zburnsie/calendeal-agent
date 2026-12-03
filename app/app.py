@@ -112,7 +112,7 @@ footer {display: none !important;}
 
 /* tabs: chunky segmented bar */
 .tab-container {gap: 5px; border: none !important; padding: 4px 4px 10px 2px; overflow: visible !important;
-                flex-wrap: wrap !important; height: auto !important;}  /* 5 tabs: wrap on phones instead of widening the page */
+                flex-wrap: wrap !important; height: auto !important;}  /* fallback: wrap rather than widen the page (phones stay on one row, see the 480px block) */
 .tab-wrapper, .tab-container {overflow: visible !important;}
 .tab-container::after {display: none !important;}
 button[role="tab"] {border: 2px solid var(--ink) !important; border-radius: 999px !important; padding: 7px 11px !important;
@@ -205,12 +205,22 @@ button.primary:disabled::before {content: ""; display: inline-block; width: 14px
                font-weight: 600; box-shadow: 2px 2px 0 var(--ink);}
 .gallery-item:hover {background: var(--sun) !important;}
 
-@media (max-width: 480px) {  /* all 5 tabs fit on a phone instead of hiding behind Gradio's "⋯" menu */
-  .tab-container {gap: 3px !important;}
-  button[role="tab"], .tab-container button {padding: 6px 8px !important; font-size: 13px !important;}
+/* Phones get 12px page padding instead of Gradio's 32px so all 5 tabs fit on one row (QA layout-a11y-2).
+   Not inside the @media block: Gradio prefixes rules in @media with ".gradio-container ... .contain", which can't
+   reach .main (it sits above .contain). clamp() does the same switch: 12px up to 480px wide, 32px above. */
+.gradio-container .main.fillable {padding-left: clamp(12px, calc((100vw - 480px) * 100), 32px) !important;
+                                  padding-right: clamp(12px, calc((100vw - 480px) * 100), 32px) !important;}
+@media (max-width: 480px) {  /* phones: all 5 tabs on one row (no "⋯" menu, no wrapping), 44px tall; status line clear of them */
+  .block.status {margin: 0 0 10px !important; padding: 0 2px !important; opacity: .75;}
+  .block.status p {font-size: 12px !important; line-height: 1.3 !important;}
+  .tab-container {flex-wrap: nowrap !important; gap: 4px !important; padding: 4px 2px 10px 2px !important;}
+  button[role="tab"], .tab-container button {flex: 0 0 auto !important; min-height: 44px !important; padding: 0 8px !important;
+    font-size: 13px !important; line-height: 1.1 !important; white-space: nowrap !important;}
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) {min-height: 44px !important; box-sizing: border-box;}
 }
-@media (max-width: 380px) {  /* iPhone SE / mini */
-  button[role="tab"], .tab-container button {padding: 5px 6px !important; font-size: 12px !important;}
+@media (max-width: 380px) {  /* iPhone SE / mini, 360px Androids */
+  .tab-container {gap: 3px !important;}
+  button[role="tab"], .tab-container button {padding: 0 6px !important; font-size: 12.5px !important;}
 }
 """
 
